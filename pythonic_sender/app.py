@@ -258,6 +258,50 @@ periodic_thread.daemon = True
 periodic_thread.start()
 
 
+# Route to run the Docker container
+@app.route('/run_docker_container', methods=['POST'])
+def run_docker_container():
+    """
+    Endpoint to run the docker container.
+
+    Returns:
+        tuple: A tuple containing a JSON response and HTTP status code.
+    """
+    # Run the docker container
+    # subprocess.Popen(['../build/main', 'decklink', '0'])
+    check_and_start_docker_container()
+    return jsonify({'message': 'C++ output file launched'}), 200
+
+
+# Check if the Docker container is running, and start it if not.
+def check_and_start_docker_container():
+    """
+    Check if the Docker container is running, and start it if not.
+
+    Records the result of the operation and sends a POST request to a cloud address.
+
+    Raises:
+        subprocess.CalledProcessError: If a subprocess call fails.
+    """
+    try:
+        # Check if the Docker container is running
+        if not subprocess.run(['docker', 'container', 'ls', '--format', '{{.Names}}'], capture_output=True, text=True).stdout.strip():
+            # If not running, check if it exists
+            if subprocess.run(['docker', 'container', 'ls', '-a', '--format', '{{.Names}}'], capture_output=True, text=True).stdout.strip():
+                # If exists, start the Docker container
+                subprocess.run(['docker', 'start', 'dodrio-rabbit'])
+                logger.info("Docker container started successfully.")
+            else:
+                # If does not exist, run the Docker container
+                subprocess.run(['sudo', 'docker', 'run', '-d', '--name', 'dodrio-rabbit', '--ip', '0.0.0.0', '-p', '15672:15672', '-p', '5672:5672', 'a389a296ebd2'])
+                logger.info("Docker container created and started successfully.")
+        else:
+            logger.info("Docker container is already running.")
+    except subprocess.CalledProcessError as e:
+        logger.error(f"Error checking and starting Docker container: {e}")
+        # Handle the error as needed
+
+
 # Route to run the C++ output file
 @app.route('/run_cpp_output', methods=['POST'])
 def run_cpp_output():
@@ -329,7 +373,9 @@ async def main():
     """
     Entry point of the application.
     """
-   
+    # Check and start the Docker container
+    check_and_start_docker_container()
+
     # Check and launch the C++ program
     check_and_launch_cpp_program()
 

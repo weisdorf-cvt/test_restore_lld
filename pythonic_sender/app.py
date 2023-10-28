@@ -2,6 +2,8 @@ import asyncio
 import json
 import socket
 import subprocess
+import threading
+import time
 import requests
 from aio_pika import connect_robust, ExchangeType, IncomingMessage, Message
 from flask import Flask, request, jsonify
@@ -218,6 +220,44 @@ def health_check():
         return jsonify({'status': 'error', 'message': 'Connection error'}), 500
 
 
+# Function to send a periodic message to the cloud about the server's health.
+def send_periodic_message():
+    """
+    Function to send a periodic message to the cloud about the server's health.
+
+    This function runs in a background thread and sends a message every 10 minutes.
+    """
+    while True:
+        # Collect information about the server and system
+        server_info = {
+            'status': 'up',
+            'timestamp': time.strftime("%Y-%m-%d %H:%M:%S"),
+            # Add more system/server information as needed
+        }
+
+        # Replace 'your-cloud-endpoint' with the actual endpoint to send data
+        cloud_endpoint = 'https://your-cloud-endpoint'
+        
+        try:
+            # Send information to the cloud
+            response = requests.post(cloud_endpoint, json=server_info)
+            response.raise_for_status()  # Raise an error for bad responses
+
+            print(f"Health information sent to the cloud. Response: {response.text}")
+
+        except Exception as e:
+            print(f"Error sending health information: {e}")
+
+        # Sleep for 10 minutes
+        time.sleep(600)
+
+
+# Start the background thread for sending periodic messages
+periodic_thread = threading.Thread(target=send_periodic_message)
+periodic_thread.daemon = True
+periodic_thread.start()
+
+
 # Route to run the C++ output file
 @app.route('/run_cpp_output', methods=['POST'])
 def run_cpp_output():
@@ -239,7 +279,7 @@ async def main():
     """
     asyncio.create_task(update_connection_status())
     await receive_messages("images", "errors")
-
+    send_periodic_message()
 
 if __name__ == "__main__":
     asyncio.run(main())

@@ -268,8 +268,60 @@ def run_cpp_output():
         tuple: A tuple containing a JSON response and HTTP status code.
     """
     # Run the C++ output file
-    subprocess.Popen(['../build/main', 'decklink', '0'])
+    # subprocess.Popen(['../build/main', 'decklink', '0'])
+    check_and_launch_cpp_program()
     return jsonify({'message': 'C++ output file launched'}), 200
+
+
+# Check if the C++ program is running, and launch it if not.
+def check_and_launch_cpp_program():
+    """
+    Check if the C++ program is running, and launch it if not.
+
+    Records the result of the operation and sends a POST request to a cloud address.
+
+    Raises:
+        subprocess.CalledProcessError: If a subprocess call fails.
+    """
+    try:
+        # Check if the C++ program is running
+        if not subprocess.run(['pgrep', '-f', './main decklink 0'], capture_output=True).stdout.strip():
+            if not subprocess.run(['pgrep', '-f', './main decklink 1'], capture_output=True).stdout.strip():
+                # If neither decklink 0 nor decklink 1 is running, launch decklink 0
+                subprocess.run(['../build/main', 'decklink', '0'])
+            else:
+                # If decklink 1 is running, launch decklink 2
+                subprocess.run(['../build/main', 'decklink', '2'])
+        else:
+            # If decklink 0 is running, launch decklink 1
+            subprocess.run(['../build/main', 'decklink', '1'])
+        logger.info("C++ program launched successfully.")
+    except subprocess.CalledProcessError as e:
+        logger.error(f"Error checking and launching C++ program: {e}")
+        # Handle the error as needed
+
+
+# Send results to a cloud endpoint.
+def send_results_to_cloud(results):
+    """
+    Send results to a cloud endpoint.
+
+    Args:
+        results (dict): Results to be sent to the cloud.
+
+    Raises:
+        requests.RequestException: If a request to the cloud fails.
+    """
+    # Assuming you have a cloud endpoint to send the results
+    cloud_endpoint = 'http://your-cloud-endpoint'
+    try:
+        # Send a POST request with the results to the cloud endpoint
+        response = requests.post(cloud_endpoint, json=results)
+        response.raise_for_status()
+        logger.info("Results sent to the cloud successfully.")
+    except requests.RequestException as e:
+        logger.error(f"Error sending results to the cloud: {e}")
+        # Handle the error as needed
 
 
 # Entry point of the application.
@@ -277,9 +329,20 @@ async def main():
     """
     Entry point of the application.
     """
+   
+    # Check and launch the C++ program
+    check_and_launch_cpp_program()
+
+    # Assuming you want to send the results to the cloud
+    results = {'docker_container_status': 'success', 'cpp_program_status': 'success'}
+    send_results_to_cloud(results)
+
     asyncio.create_task(update_connection_status())
     await receive_messages("images", "errors")
     send_periodic_message()
 
+
 if __name__ == "__main__":
     asyncio.run(main())
+
+

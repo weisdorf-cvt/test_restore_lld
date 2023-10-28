@@ -1,0 +1,4 @@
+aiohttp==3.8.4
+aio-pika==9.0.2
+azure-storage-blob==12.14.1
+

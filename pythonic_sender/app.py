@@ -18,13 +18,23 @@ app = Flask(__name__)
 
 # Periodically checks the connection status and updates the global variable connection_status.
 async def update_connection_status():
+    """
+    Periodically checks the connection status and updates the global variable `connection_status`.
+    """
     while True:
         # Check the connection status
         connection_status = await check_connection()
         await asyncio.sleep(5)
 
-# Attempts to connect to a remote server to test the network connection.
+
+#Attempts to connect to a remote server to test the network connection.
 async def check_connection():
+    """
+    Attempts to connect to a remote server to test the network connection.
+
+    Returns:
+        bool: True if connected, False otherwise.
+    """
     try:
         # Connect to a remote server to test the connection
         socket.create_connection(("www.google.com", 80))
@@ -34,8 +44,17 @@ async def check_connection():
         print("Not Connected")
         return False
 
+
 # Connects to RabbitMQ, declares exchanges and queues, and consumes messages.
 async def receive_messages(queue_name: str, error_queue_name: str) -> None:
+    """
+    Connects to RabbitMQ, declares exchanges and queues, and consumes messages.
+
+    Args:
+        queue_name (str): The name of the queue for normal messages.
+        error_queue_name (str): The name of the queue for error messages.
+    """
+    # Connect to RabbitMQ and open a channel
     try:
         connection = await connect_robust("amqp://guest:guest@localhost/")
         channel = await connection.channel()
@@ -43,6 +62,7 @@ async def receive_messages(queue_name: str, error_queue_name: str) -> None:
         print("Failed to connect to RabbitMQ")
         return
 
+    # Create an exchange and a queue, and bind them together
     exchange = await channel.declare_exchange("images-exchange", ExchangeType.FANOUT)
     queue = await channel.declare_queue(queue_name, durable=False)
     global error_exchange
@@ -53,14 +73,25 @@ async def receive_messages(queue_name: str, error_queue_name: str) -> None:
     await queue.bind(exchange)
     await error_queue.bind(error_exchange)
 
+    # Set up a callback to process messages as they are received
     async def message_callback(message: IncomingMessage):
+        """
+        Callback function to process incoming messages.
+
+        Args:
+            message (IncomingMessage): The incoming message.
+        """
+        # Process the message
         await process_message(message)
 
+    # Start consuming messages from the queue
+    global connection_status
     connection_status = await check_connection()
     if connection_status:
         await error_queue.consume(message_callback)
     await queue.consume(message_callback)
 
+    # Wait indefinitely
     event = asyncio.Event()
     while not event.is_set():
         try:
@@ -68,11 +99,20 @@ async def receive_messages(queue_name: str, error_queue_name: str) -> None:
         except asyncio.CancelledError:
             break
 
+    # Close the channel and connection
     await channel.close()
     await connection.close()
 
+
 # Sending using the TCP protocol
 async def process_message(message: IncomingMessage) -> None:
+    """
+    Processes an incoming message by sending it using the TCP protocol.
+
+    Args:
+        message (IncomingMessage): The incoming message.
+    """
+    # Get the body and headers from the message
     message_body = message.body
     message_headers = message.headers
 
@@ -81,8 +121,12 @@ async def process_message(message: IncomingMessage) -> None:
             logger.info("Processing message with headers: %s", message_headers)
             print("YAS")
 
+            # Check if message_headers exist before using it
             if message_headers:
+                # Create headers for the POST request
                 custom_headers = {'Content-Type': 'application/json'}
+
+                # Send the POST request with both message data and headers
                 response = requests.post(
                     'http://your-server-url/upload',
                     json=message_body,
@@ -107,10 +151,19 @@ async def process_message(message: IncomingMessage) -> None:
         error_message.expiration = 60
         await error_exchange.publish(error_message, routing_key="errors")
 
+    # Acknowledge the message
     await message.ack()
+
 
 # Sending using the UDP protocol
 async def process_udp_message(message: IncomingMessage) -> None:
+    """
+    Processes an incoming message by sending it using the UDP protocol.
+
+    Args:
+        message (IncomingMessage): The incoming message.
+    """
+    # Get the body and headers from the message
     message_body = message.body
     message_headers = message.headers
 
@@ -119,12 +172,17 @@ async def process_udp_message(message: IncomingMessage) -> None:
             logger.info("Processing UDP message with headers: %s", message_headers)
             print("YAS")
 
+            # Check if message_headers exist before using it
             if message_headers:
+                # Combine headers and body into a dictionary
                 data = {'headers': message_headers, 'body': message_body}
+
+                # Convert the dictionary to a JSON string
                 json_data = json.dumps(data)
 
-                udp_host = '127.0.0.1'
-                udp_port = 12345
+                # Send the data using UDP
+                udp_host = '127.0.0.1'  # Replace with the actual UDP server address
+                udp_port = 12345  # Replace with the actual UDP server port
                 with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as udp_socket:
                     udp_socket.sendto(json_data.encode(), (udp_host, udp_port))
 
@@ -143,9 +201,26 @@ async def process_udp_message(message: IncomingMessage) -> None:
         error_message.expiration = 60
         await error_exchange.publish(error_message, routing_key="errors")
 
+    # Acknowledge the message
     await message.ack()
 
+
+# Health check route
+@app.route('/health', methods=['GET'])
+def health_check():
+    """
+    Health check route to determine if the server is active.
+    """
+    if connection_status:
+        return jsonify({'status': 'ok'}), 200
+    else:
+        return jsonify({'status': 'error', 'message': 'Connection error'}), 500
+    
+# Entry point of the application.
 async def main():
+    """
+    Entry point of the application.
+    """
     asyncio.create_task(update_connection_status())
     await receive_messages("images", "errors")
 

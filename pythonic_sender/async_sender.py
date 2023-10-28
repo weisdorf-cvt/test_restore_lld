@@ -1,4 +1,5 @@
 import asyncio
+import json
 import os
 import socket
 import datetime
@@ -6,7 +7,6 @@ import socket
 import time
 import requests
 import logging
-import json
 from aio_pika import connect_robust, ExchangeType, IncomingMessage, Message
 
 
@@ -115,19 +115,15 @@ async def process_message(message: IncomingMessage) -> None:
     message_body = message.body
     message_headers = message.headers
 
-    time_stamp = datetime.datetime.now().strftime("%Y-%m-%d%H:%M:%S.%f")
-    image_name = f"image-{time_stamp}.jpg"
-
     if connection_status:
         try:
+            logger.info("Processing message with headers: %s", message_headers)
             print("YAS")
 
             # Check if message_headers exist before using it
             if message_headers:
-                
                 # Create headers for the POST request
                 custom_headers = {'Content-Type': 'application/json'}
-
 
                 # Send the POST request with both message data and headers
                 response = requests.post(
@@ -136,14 +132,18 @@ async def process_message(message: IncomingMessage) -> None:
                     headers={**custom_headers, **message_headers}
                 )
 
-            if response.status_code == 200:
-                print("Data uploaded successfully")
-            else:
-                print(f"Error uploading data - HTTP Status Code: {response.status_code}")
+                if response.status_code == 200:
+                    logger.info("Data uploaded successfully")
+                    print("Data uploaded successfully")
+                else:
+                    logger.error("Error uploading data - HTTP Status Code: %s", response.status_code)
+                    print(f"Error uploading data - HTTP Status Code: {response.status_code}")
 
         except Exception as e:
-            print(f"Error uploading Data: {e}")
+            logger.error("Error uploading data: %s", e)
+            print(f"Error uploading data: {e}")
     else:
+        logger.error("CONNECTION ERROR PUBLISHING TO ERROR QUEUE!")
         print("CONNECTION ERROR PUBLISHING TO ERROR QUEUE!")
         await error_queue.bind(error_exchange)
         error_message = Message(body=message_body, headers=message_headers)
@@ -168,11 +168,12 @@ async def process_udp_message(message: IncomingMessage) -> None:
 
     if connection_status:
         try:
+            logger.info("Processing UDP message with headers: %s", message_headers)
             print("YAS")
 
-             # Check if message_headers exist before using it
+            # Check if message_headers exist before using it
             if message_headers:
-                 # Combine headers and body into a dictionary
+                # Combine headers and body into a dictionary
                 data = {'headers': message_headers, 'body': message_body}
 
                 # Convert the dictionary to a JSON string
@@ -184,12 +185,15 @@ async def process_udp_message(message: IncomingMessage) -> None:
                 with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as udp_socket:
                     udp_socket.sendto(json_data.encode(), (udp_host, udp_port))
 
-            print(f"Data sent via UDP to {udp_host}:{udp_port}")
+                logger.info("Data sent via UDP to %s:%s", udp_host, udp_port)
+                print(f"Data sent via UDP to {udp_host}:{udp_port}")
 
         except Exception as e:
-            print(f"Error sending Data via UDP: {e}")
+            logger.error("Error sending data via UDP: %s", e)
+            print(f"Error sending data via UDP: {e}")
             return
     else:
+        logger.error("CONNECTION ERROR PUBLISHING TO ERROR QUEUE!")
         print("CONNECTION ERROR PUBLISHING TO ERROR QUEUE!")
         await error_queue.bind(error_exchange)
         error_message = Message(body=message_body, headers=message_headers)
@@ -198,6 +202,7 @@ async def process_udp_message(message: IncomingMessage) -> None:
 
     # Acknowledge the message
     await message.ack()
+
 
 # Entry point of the application.
 async def main():
@@ -209,6 +214,7 @@ async def main():
 
     # Run the message receiver
     await receive_messages("images", "errors")
+
 
 if __name__ == "__main__":
     asyncio.run(main())

@@ -5,14 +5,24 @@ import datetime
 import socket
 import time
 import requests
+from aio_pika import connect_robust, ExchangeType, IncomingMessage, Message
 
 async def update_connection_status():
+    """
+    Periodically checks the connection status and updates the global variable `connection_status`.
+    """
     while True:
         # Check the connection status
         connection_status = await check_connection()
         await asyncio.sleep(5)
 
 async def check_connection():
+    """
+    Attempts to connect to a remote server to test the network connection.
+
+    Returns:
+        bool: True if connected, False otherwise.
+    """
     try:
         # Connect to a remote server to test the connection
         socket.create_connection(("www.google.com", 80))
@@ -23,7 +33,13 @@ async def check_connection():
         return False
 
 async def receive_messages(queue_name: str, error_queue_name: str) -> None:
+    """
+    Connects to RabbitMQ, declares exchanges and queues, and consumes messages.
 
+    Args:
+        queue_name (str): The name of the queue for normal messages.
+        error_queue_name (str): The name of the queue for error messages.
+    """
     # Connect to RabbitMQ and open a channel
     try:
         connection = await connect_robust("amqp://guest:guest@localhost/")
@@ -45,11 +61,17 @@ async def receive_messages(queue_name: str, error_queue_name: str) -> None:
 
     # Set up a callback to process messages as they are received
     async def message_callback(message: IncomingMessage):
+        """
+        Callback function to process incoming messages.
+
+        Args:
+            message (IncomingMessage): The incoming message.
+        """
         # Process the message
         await process_message(message)
 
     # Start consuming messages from the queue
-    global connection_status 
+    global connection_status
     connection_status = await check_connection()
     if connection_status:
         await error_queue.consume(message_callback)
@@ -67,8 +89,14 @@ async def receive_messages(queue_name: str, error_queue_name: str) -> None:
     await channel.close()
     await connection.close()
 
-#Sending using the TCP protocol
+# Sending using the TCP protocol
 async def process_message(message: IncomingMessage) -> None:
+    """
+    Processes an incoming message by sending it using the TCP protocol.
+
+    Args:
+        message (IncomingMessage): The incoming message.
+    """
     # Get the body and headers from the message
     message_body = message.body
     message_headers = message.headers
@@ -85,14 +113,13 @@ async def process_message(message: IncomingMessage) -> None:
 
             # Create headers for the POST request
             custom_headers = {'Content-Type': 'multipart/form-data'}
-            
+
             # Send the POST request with both image data and headers
             response = requests.post(
                 'http://your-server-url/upload',
                 files={'image': (image_name, image_file)},
                 headers={**custom_headers, **message_headers}
             )
-
 
             if response.status_code == 200:
                 print("Image uploaded successfully")
@@ -110,15 +137,21 @@ async def process_message(message: IncomingMessage) -> None:
         error_message.expiration = 60
         await error_exchange.publish(error_message, routing_key="errors")
 
-        # Acknowledge the message
+    # Acknowledge the message
     await message.ack()
 
-#Sending using the UDP protocol
-async def process_message(message: IncomingMessage) -> None:
+# Sending using the UDP protocol
+async def process_udp_message(message: IncomingMessage) -> None:
+    """
+    Processes an incoming message by sending it using the UDP protocol.
+
+    Args:
+        message (IncomingMessage): The incoming message.
+    """
     # Get the body and headers from the message
     message_body = message.body
     message_headers = message.headers
-    
+
     # Upload the image to Azure Blob Storage
     time_stamp = datetime.datetime.now().strftime("%Y-%m-%d%H:%M:%S.%f")
     image_name = f"image-{time_stamp}.jpg"
@@ -151,6 +184,9 @@ async def process_message(message: IncomingMessage) -> None:
 
 
 async def main():
+    """
+    Entry point of the application.
+    """
     # Run the connection status updater in a separate task
     asyncio.create_task(update_connection_status())
 
@@ -159,4 +195,3 @@ async def main():
 
 if __name__ == "__main__":
     asyncio.run(main())
-

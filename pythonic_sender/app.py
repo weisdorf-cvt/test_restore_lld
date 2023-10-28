@@ -7,6 +7,7 @@ import time
 import requests
 from aio_pika import connect_robust, ExchangeType, IncomingMessage, Message
 from flask import Flask, request, jsonify
+from config import RABBITMQ_HOST, RABBITMQ_PORT, RABBITMQ_USERNAME, RABBITMQ_PASSWORD, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_REGION, CLOUD_ENDPOINT
 
 # Set up logging
 import logging
@@ -389,6 +390,7 @@ async def main():
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    # asyncio.run(main())
+    print("CLOUD_ENDPOINT: ", CLOUD_ENDPOINT)
 
 

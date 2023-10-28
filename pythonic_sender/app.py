@@ -7,7 +7,7 @@ import time
 import requests
 from aio_pika import connect_robust, ExchangeType, IncomingMessage, Message
 from flask import Flask, request, jsonify
-from config import RABBITMQ_HOST, RABBITMQ_PORT, RABBITMQ_USERNAME, RABBITMQ_PASSWORD, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_REGION, CLOUD_ENDPOINT
+from config import RABBITMQ_HOST, RABBITMQ_PORT, RABBITMQ_USERNAME, RABBITMQ_PASSWORD, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_REGION, CLOUD_ENDPOINT, DEVICE_ID
 
 # Set up logging
 import logging
@@ -216,9 +216,9 @@ def health_check():
     Health check route to determine if the server is active.
     """
     if connection_status:
-        return jsonify({'status': 'ok'}), 200
+        return jsonify({'status': 'ok', 'device ID' : DEVICE_ID}), 200
     else:
-        return jsonify({'status': 'error', 'message': 'Connection error'}), 500
+        return jsonify({'status': 'error', 'message': 'Connection error',  'device ID' : DEVICE_ID}), 500
 
 
 # Function to send a periodic message to the cloud about the server's health.
@@ -237,11 +237,11 @@ def send_periodic_message():
         }
 
         # Replace 'your-cloud-endpoint' with the actual endpoint to send data
-        cloud_endpoint = 'https://your-cloud-endpoint'
-        
+        cloud_endpoint = CLOUD_ENDPOINT
+        device_id = DEVICE_ID
         try:
             # Send information to the cloud
-            response = requests.post(cloud_endpoint, json=server_info)
+            response = requests.post(cloud_endpoint, device_id, json=server_info)
             response.raise_for_status()  # Raise an error for bad responses
 
             print(f"Health information sent to the cloud. Response: {response.text}")
@@ -390,7 +390,6 @@ async def main():
 
 
 if __name__ == "__main__":
-    # asyncio.run(main())
-    print("CLOUD_ENDPOINT: ", CLOUD_ENDPOINT)
+    asyncio.run(main())
 
 

@@ -1,6 +1,7 @@
 import asyncio
 import json
 import socket
+import subprocess
 import requests
 from aio_pika import connect_robust, ExchangeType, IncomingMessage, Message
 from flask import Flask, request, jsonify
@@ -215,7 +216,22 @@ def health_check():
         return jsonify({'status': 'ok'}), 200
     else:
         return jsonify({'status': 'error', 'message': 'Connection error'}), 500
-    
+
+
+# Route to run the C++ output file
+@app.route('/run_cpp_output', methods=['POST'])
+def run_cpp_output():
+    """
+    Endpoint to run the C++ output file.
+
+    Returns:
+        tuple: A tuple containing a JSON response and HTTP status code.
+    """
+    # Run the C++ output file
+    subprocess.Popen(['../build/main', 'decklink', '0'])
+    return jsonify({'message': 'C++ output file launched'}), 200
+
+
 # Entry point of the application.
 async def main():
     """
@@ -223,6 +239,7 @@ async def main():
     """
     asyncio.create_task(update_connection_status())
     await receive_messages("images", "errors")
+
 
 if __name__ == "__main__":
     asyncio.run(main())

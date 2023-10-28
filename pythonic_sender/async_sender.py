@@ -7,6 +7,7 @@ import time
 import requests
 from aio_pika import connect_robust, ExchangeType, IncomingMessage, Message
 
+
 async def update_connection_status():
     """
     Periodically checks the connection status and updates the global variable `connection_status`.
@@ -15,6 +16,7 @@ async def update_connection_status():
         # Check the connection status
         connection_status = await check_connection()
         await asyncio.sleep(5)
+
 
 async def check_connection():
     """
@@ -31,6 +33,7 @@ async def check_connection():
     except OSError:
         print("Not Connected")
         return False
+
 
 async def receive_messages(queue_name: str, error_queue_name: str) -> None:
     """
@@ -89,6 +92,7 @@ async def receive_messages(queue_name: str, error_queue_name: str) -> None:
     await channel.close()
     await connection.close()
 
+
 # Sending using the TCP protocol
 async def process_message(message: IncomingMessage) -> None:
     """
@@ -108,18 +112,23 @@ async def process_message(message: IncomingMessage) -> None:
         try:
             print("YAS")
 
-            # Modify this code to send a POST request with the image
-            image_file = open(image_name, 'rb')  # Open the image file
+            # Check if message_headers exists before using it
+            if message_headers:
+                # Modify this code to send a POST request with the image
+                image_file = open(image_name, 'rb')  # Open the image file
 
-            # Create headers for the POST request
-            custom_headers = {'Content-Type': 'multipart/form-data'}
+                # Create headers for the POST request
+                custom_headers = {'Content-Type': 'multipart/form-data'}
 
-            # Send the POST request with both image data and headers
-            response = requests.post(
-                'http://your-server-url/upload',
-                files={'image': (image_name, image_file)},
-                headers={**custom_headers, **message_headers}
-            )
+                 # Check if message_body exists before using it
+                files = {'image': (image_name, image_file)} if message_body else None
+
+                 # Send the POST request with both image data and headers
+                response = requests.post(
+                    'http://your-server-url/upload',
+                    files=files,
+                    headers={**custom_headers, **message_headers}
+                )
 
             if response.status_code == 200:
                 print("Image uploaded successfully")
@@ -140,6 +149,7 @@ async def process_message(message: IncomingMessage) -> None:
     # Acknowledge the message
     await message.ack()
 
+
 # Sending using the UDP protocol
 async def process_udp_message(message: IncomingMessage) -> None:
     """
@@ -159,13 +169,15 @@ async def process_udp_message(message: IncomingMessage) -> None:
         try:
             print("YAS")
 
-            # Send the image using UDP
-            udp_host = '127.0.0.1'  # Replace with the actual UDP server address
-            udp_port = 12345  # Replace with the actual UDP server port
-            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as udp_socket:
-                with open(image_name, 'rb') as image_file:
-                    image_data = image_file.read()
-                    udp_socket.sendto(image_data, (udp_host, udp_port))
+             # Check if message_headers exists before using it
+            if message_headers:
+                # Send the image using UDP
+                udp_host = '127.0.0.1'  # Replace with the actual UDP server address
+                udp_port = 12345  # Replace with the actual UDP server port
+                with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as udp_socket:
+                    with open(image_name, 'rb') as image_file:
+                        image_data = image_file.read()
+                        udp_socket.sendto(image_data, (udp_host, udp_port))
 
             print(f"Image sent via UDP to {udp_host}:{udp_port}")
 

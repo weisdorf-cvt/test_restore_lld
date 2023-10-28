@@ -374,6 +374,8 @@ async def main():
     """
     Entry point of the application.
     """
+    logger.info("Server started in port 5000")
+
     # Check and start the Docker container
     check_and_start_docker_container()
 

@@ -14,7 +14,7 @@ from io import BytesIO
 from botocore.exceptions import NoCredentialsError
 
 # Create an S3 client
-s3 = boto3.client('s3', aws_access_key_id=AWS_ACCESS_KEY_ID, aws_secret_access_key=AWS_SECRET_ACCESS_KEY, region_name=AWS_REGION)
+#s3 = boto3.client('s3', aws_access_key_id=AWS_ACCESS_KEY_ID, aws_secret_access_key=AWS_SECRET_ACCESS_KEY, region_name=AWS_REGION)
 
 app = Flask(__name__)
 
@@ -31,7 +31,7 @@ s3_object_key = 'server_health_info.json'  # You can adjust the object key as ne
 connection_status = False
 
 # Creates and returns an S3 client.
-def create_s3_client(access_key_id, secret_access_key, region_name):
+async def create_s3_client(access_key_id, secret_access_key, region_name):
     """
     Creates and returns an S3 client.
 
@@ -76,13 +76,14 @@ async def check_connection():
 
 
 # Connects to RabbitMQ, declares exchanges and queues, and consumes messages.
-async def receive_messages(queue_name: str, error_queue_name: str) -> None:
+async def receive_messages(queue_name: str, error_queue_name: str, s3_client) -> None:
     """
     Connects to RabbitMQ, declares exchanges and queues, and consumes messages.
 
     Args:
         queue_name (str): The name of the queue for normal messages.
         error_queue_name (str): The name of the queue for error messages.
+        s3_client (boto3.client): An instance of the S3 client.
     """
     # Connect to RabbitMQ and open a channel
     try:
@@ -112,7 +113,7 @@ async def receive_messages(queue_name: str, error_queue_name: str) -> None:
             message (IncomingMessage): The incoming message.
         """
         # Process the message
-        await process_message(message)
+        await process_message(message, s3_client)
 
     # Start consuming messages from the queue
     global connection_status
@@ -135,12 +136,13 @@ async def receive_messages(queue_name: str, error_queue_name: str) -> None:
 
 
 # Sending using the TCP protocol
-async def process_message(message: IncomingMessage) -> None:
+async def process_message(message: IncomingMessage, s3_client) -> None:
     """
     Processes an incoming message by sending it using the TCP protocol.
 
     Args:
         message (IncomingMessage): The incoming message.
+        s3_client (boto3.client): An instance of the S3 client.
     """
     # Get the body and headers from the message
     message_body = message.body
@@ -172,7 +174,7 @@ async def process_message(message: IncomingMessage) -> None:
 
                 # Use the S3 client to upload the data to an S3 bucket
                 s3_object_key = f'{message_headers["type"]}/{message_headers["lat"]}_{message_headers["lon"]}.json'
-                s3.upload_fileobj(
+                s3_client.upload_fileobj(
                     BytesIO(json.dumps(message_body).encode('utf-8')),
                     s3_bucket_name,
                     s3_object_key
@@ -201,12 +203,13 @@ async def process_message(message: IncomingMessage) -> None:
 
 
 # Sending using the UDP protocol
-async def process_udp_message(message: IncomingMessage) -> None:
+async def process_udp_message(message: IncomingMessage, s3_client) -> None:
     """
     Processes an incoming message by sending it using the UDP protocol.
 
     Args:
         message (IncomingMessage): The incoming message.
+        s3_client (boto3.client): An instance of the S3 client.
     """
     # Get the body and headers from the message
     message_body = message.body
@@ -236,7 +239,7 @@ async def process_udp_message(message: IncomingMessage) -> None:
 
                 # Use the S3 client to upload the data to an S3 bucket
                 s3_object_key = f'{message_headers["type"]}/{message_headers["lat"]}_{message_headers["lon"]}.json'
-                s3.upload_fileobj(
+                s3_client.upload_fileobj(
                     BytesIO(json.dumps(data).encode('utf-8')),
                     s3_bucket_name,
                     s3_object_key
@@ -279,11 +282,14 @@ def health_check():
 
 
 # Function to send a periodic message to the cloud about the server's health.
-def send_periodic_message():
+def send_periodic_message(s3_client):
     """
     Function to send a periodic message to the cloud about the server's health.
 
     This function runs in a background thread and sends a message every 10 minutes.
+
+     Args:
+        s3_client (boto3.client): An instance of the S3 client.
     """
     while True:
         # Collect information about the server and system
@@ -309,7 +315,7 @@ def send_periodic_message():
         try:
             
             # Upload information to S3
-            s3.put_object(
+            s3_client.put_object(
                 Bucket=s3_bucket_name,
                 Key=s3_object_key,
                 Body=json.dumps(server_info),
@@ -356,26 +362,30 @@ def check_and_start_docker_container():
 
     Records the result of the operation and sends a POST request to a cloud address.
 
-    Raises:
-        subprocess.CalledProcessError: If a subprocess call fails.
+    Returns:
+        tuple: A tuple containing success flag (bool) and a message (str).
     """
     try:
         # Check if the Docker container is running
         if not subprocess.run(['docker', 'container', 'ls', '--format', '{{.Names}}'], capture_output=True, text=True).stdout.strip():
             # If not running, check if it exists
             if subprocess.run(['docker', 'container', 'ls', '-a', '--format', '{{.Names}}'], capture_output=True, text=True).stdout.strip():
-                # If exists, start the Docker container
+                # If it exists, start the Docker container
                 subprocess.run(['docker', 'start', 'dodrio-rabbit'])
                 logger.info("Docker container started successfully.")
+                return True, "Docker container started successfully."
             else:
-                # If does not exist, run the Docker container
-                subprocess.run(['sudo', 'docker', 'run', '-d', '--name', 'dodrio-rabbit', '--ip', '0.0.0.0', '-p', '15672:15672', '-p', '5672:5672', 'a389a296ebd2'])
+                # If it does not exist, run the Docker container
+                subprocess.run(['sudo', 'docker', 'run', '-d', '--name', 'dodrio-rabbit', '--ip', '0.0.0.0', '-p' , '15672:15672', '-p', '5672:5672', 'a389a296ebd2'])
                 logger.info("Docker container created and started successfully.")
+                return True, "Docker container created and started successfully."
         else:
             logger.info("Docker container is already running.")
+            return True, "Docker container is already running."
     except subprocess.CalledProcessError as e:
         logger.error(f"Error checking and starting Docker container: {e}")
         # Handle the error as needed
+        return False, f"Error checking and starting Docker container: {e}"
 
 
 # Route to run the C++ output file
@@ -468,10 +478,11 @@ async def main():
     logger.info("Server started in port 5000")
 
     # Create an S3 client using the function
-    s3_client = create_s3_client(AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_REGION)
+    s3_client = await create_s3_client(AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_REGION)
 
     # Check and start the Docker container
-    check_and_start_docker_container()
+    success, message = check_and_start_docker_container()
+    print(f"Success: {success}, Message: {message}")()
 
     # Check and launch the C++ program
     check_and_launch_cpp_program()
@@ -481,10 +492,10 @@ async def main():
     send_results_to_cloud(results, s3_client)
 
     # Sending information about the server to the cloud
-    send_periodic_message()
+    send_periodic_message(s3_client)
 
     asyncio.create_task(update_connection_status())
-    await receive_messages("images", "errors")
+    await receive_messages("images", "errors", s3_client)
 
 
 if __name__ == "__main__":

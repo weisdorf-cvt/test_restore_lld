@@ -6,21 +6,21 @@ import threading
 import time
 import requests
 import boto3
+import logging
 from aio_pika import connect_robust, ExchangeType, IncomingMessage, Message
 from flask import Flask, request, jsonify
 from config import RABBITMQ_HOST, RABBITMQ_PORT, RABBITMQ_USERNAME, RABBITMQ_PASSWORD, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_REGION, S3_BUCKET_NAME, CLOUD_ENDPOINT, DEVICE_ID
 from io import BytesIO
 from botocore.exceptions import NoCredentialsError
 
-# Set up logging
-import logging
-
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger(__name__)
-
-
 # Create an S3 client
 s3 = boto3.client('s3', aws_access_key_id=AWS_ACCESS_KEY_ID, aws_secret_access_key=AWS_SECRET_ACCESS_KEY, region_name=AWS_REGION)
+
+app = Flask(__name__)
+
+# Set up logging
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 # Your S3 bucket name
 s3_bucket_name = S3_BUCKET_NAME
@@ -30,7 +30,21 @@ s3_object_key = 'server_health_info.json'  # You can adjust the object key as ne
 # Define global variable
 connection_status = False
 
-app = Flask(__name__)
+# Creates and returns an S3 client.
+def create_s3_client(access_key_id, secret_access_key, region_name):
+    """
+    Creates and returns an S3 client.
+
+    Args:
+        access_key_id (str): AWS access key ID.
+        secret_access_key (str): AWS secret access key.
+        region_name (str): AWS region name.
+
+    Returns:
+        boto3.client: An instance of the S3 client.
+    """
+    return boto3.client('s3', aws_access_key_id=access_key_id, aws_secret_access_key=secret_access_key, region_name=region_name)
+
 
 # Periodically checks the connection status and updates the global variable connection_status.
 async def update_connection_status():
@@ -408,12 +422,13 @@ def check_and_launch_cpp_program():
 
 
 # Send results to a cloud endpoint.
-def send_results_to_cloud(results):
+def send_results_to_cloud(results, s3_client):
     """
-    Send results to a cloud endpoint.
+    Send results to a cloud endpoint and upload results to AWS S3.
 
     Args:
         results (dict): Results to be sent to the cloud.
+        s3_client (boto3.client): An instance of the S3 client.
 
     Raises:
         requests.RequestException: If a request to the cloud fails.
@@ -425,8 +440,23 @@ def send_results_to_cloud(results):
         response = requests.post(cloud_endpoint, json=results)
         response.raise_for_status()
         logger.info("Results sent to the cloud successfully.")
+
+        # Upload results to AWS S3
+        bucket_name = 'your-s3-bucket-name'
+        object_key = 'path/to/results.json'  # Replace with the desired S3 object key
+
+        # Convert results to JSON string
+        results_json = json.dumps(results)
+
+        # Upload to S3
+        s3_client.put_object(Body=results_json, Bucket=bucket_name, Key=object_key)
+
+        logger.info("Results uploaded to AWS S3 successfully.")
     except requests.RequestException as e:
         logger.error(f"Error sending results to the cloud: {e}")
+        # Handle the error as needed
+    except Exception as e:
+        logger.error(f"Error uploading results to AWS S3: {e}")
         # Handle the error as needed
 
 
@@ -437,6 +467,9 @@ async def main():
     """
     logger.info("Server started in port 5000")
 
+    # Create an S3 client using the function
+    s3_client = create_s3_client(AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_REGION)
+
     # Check and start the Docker container
     check_and_start_docker_container()
 
@@ -445,11 +478,13 @@ async def main():
 
     # Assuming you want to send the results to the cloud
     results = {'docker_container_status': 'success', 'cpp_program_status': 'success'}
-    send_results_to_cloud(results)
+    send_results_to_cloud(results, s3_client)
+
+    # Sending information about the server to the cloud
+    send_periodic_message()
 
     asyncio.create_task(update_connection_status())
     await receive_messages("images", "errors")
-    send_periodic_message()
 
 
 if __name__ == "__main__":

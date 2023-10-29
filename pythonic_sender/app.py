@@ -292,52 +292,57 @@ def send_periodic_message(s3_client):
         s3_client (boto3.client): An instance of the S3 client.
     """
     while True:
-        # Collect information about the server and system
-        server_info = {
-            'status': 'up',
-            'timestamp': time.strftime("%Y-%m-%d %H:%M:%S"),
-            # Add more system/server information as needed
-        }
-
-        # Replace 'your-cloud-endpoint' with the actual endpoint to send data
-        cloud_endpoint = CLOUD_ENDPOINT
-        device_id = DEVICE_ID
         try:
-            # Send information to the cloud
-            response = requests.post(cloud_endpoint, device_id, json=server_info)
-            response.raise_for_status()  # Raise an error for bad responses
+             # Collect information about the server and system
+            server_info = {
+                'status': 'up',
+                'timestamp': time.strftime("%Y-%m-%d %H:%M:%S"),
+                # Add more system/server information as needed
+            }
 
-            print(f"Health information sent to the cloud. Response: {response.text}")
+            # Replace 'your-cloud-endpoint' with the actual endpoint to send data
+            cloud_endpoint = CLOUD_ENDPOINT
+            device_id = DEVICE_ID
+            try:
+                # Send information to the cloud
+                response = requests.post(cloud_endpoint, device_id, json=server_info)
+                response.raise_for_status()  # Raise an error for bad responses
 
-        except Exception as e:
-            print(f"Error sending health information: {e}")
+                print(f"Health information sent to the cloud. Response: {response.text}")
 
-        try:
+            except Exception as e:
+                print(f"Error sending health information: {e}")
+
+            try:
             
-            # Upload information to S3
-            s3_client.put_object(
-                Bucket=s3_bucket_name,
-                Key=s3_object_key,
-                Body=json.dumps(server_info),
-                ContentType='application/json'
-            )
+                # Upload information to S3
+                s3_client.put_object(
+                    Bucket=s3_bucket_name,
+                    Key=s3_object_key,
+                    Body=json.dumps(server_info),
+                    ContentType='application/json'
+                )
 
-            print("Health information uploaded to S3 successfully")
+                print("Health information uploaded to S3 successfully")
 
-        except NoCredentialsError:
-            print("AWS credentials not available. Unable to upload data to S3.")
+            except NoCredentialsError:
+                print("AWS credentials not available. Unable to upload data to S3.")
+            except Exception as e:
+                print(f"Error uploading health information to S3: {e}")
+
+
+            # Sleep for 10 minutes
+            time.sleep(600)
+
         except Exception as e:
-            print(f"Error uploading health information to S3: {e}")
+            import traceback
+            traceback.print_exc()
+            print(f"An error occurred: {e}")
 
 
-        # Sleep for 10 minutes
-        time.sleep(600)
-
-
-# Start the background thread for sending periodic messages
-periodic_thread = threading.Thread(target=send_periodic_message)
-periodic_thread.daemon = True
-periodic_thread.start()
+# Set up a handler for thread exceptions
+def thread_exception_handler(args):
+    print(f"Exception in thread: {args.exception}")
 
 
 # Route to run the Docker container
@@ -483,6 +488,12 @@ async def main():
     # Create an S3 client using the function
     s3_client = await create_s3_client(AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_REGION)
 
+    # Start the background thread for sending periodic messages
+    periodic_thread = threading.Thread(target=send_periodic_message, args=(s3_client,))
+    periodic_thread.daemon = True
+    periodic_thread.start()
+    periodic_thread.join()  # Wait for the thread to finish
+
     # Check and start the Docker container
     success, message = check_and_start_docker_container()
     print(f"Success: {success}, Message: {message}")()
@@ -505,4 +516,10 @@ async def main():
 if __name__ == "__main__":
     asyncio.run(main())
 
+     # Add this to keep the script running
+    try:
+        while True:
+            time.sleep(1)
+    except KeyboardInterrupt:
+        print("Script interrupted. Exiting...")
 

@@ -68,10 +68,10 @@ async def check_connection():
     try:
         # Connect to a remote server to test the connection
         socket.create_connection(("www.google.com", 80))
-        print("Connected")
+        logger.info("Connected")
         return True
     except OSError:
-        print("Not Connected")
+        logger.error("Not Connected")
         return False
 
 
@@ -483,43 +483,53 @@ async def main():
     """
     Entry point of the application.
     """
-    logger.info("Server started in port 5000")
-
-    # Create an S3 client using the function
-    s3_client = await create_s3_client(AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_REGION)
-
-    # Start the background thread for sending periodic messages
-    periodic_thread = threading.Thread(target=send_periodic_message, args=(s3_client,))
-    periodic_thread.daemon = True
-    periodic_thread.start()
-    periodic_thread.join()  # Wait for the thread to finish
-
-    # Check and start the Docker container
-    success, message = check_and_start_docker_container()
-    print(f"Success: {success}, Message: {message}")()
-
-    # Check and launch the C++ program
-    success, message = check_and_launch_cpp_program()
-    print(f"Success: {success}, Message: {message}")
-    
-    # Assuming you want to send the results to the cloud
-    results = {'docker_container_status': 'success', 'cpp_program_status': 'success'}
-    send_results_to_cloud(results, s3_client)
-
-    # Sending information about the server to the cloud
-    send_periodic_message(s3_client)
-
-    asyncio.create_task(update_connection_status())
-    await receive_messages("images", "errors", s3_client)
-
-
-if __name__ == "__main__":
-    asyncio.run(main())
-
-     # Add this to keep the script running
     try:
-        while True:
-            time.sleep(1)
-    except KeyboardInterrupt:
-        print("Script interrupted. Exiting...")
 
+        logger.info("Server started in port 5000")
+
+        # Updating the Internet connection status
+        await update_connection_status()
+
+        # # Create an S3 client using the function
+        s3_client = await create_s3_client(AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_REGION)
+
+        # Start the background thread for sending periodic messages
+        periodic_thread = threading.Thread(target=send_periodic_message, args=(s3_client,))
+        periodic_thread.daemon = True
+        periodic_thread.start()
+
+        # Check and start the Docker container
+        success, message = check_and_start_docker_container()
+        print(f"Success: {success}, Message: {message}")()
+
+        # Check and launch the C++ program
+        success, message = check_and_launch_cpp_program()
+        print(f"Success: {success}, Message: {message}")
+        
+        # Assuming you want to send the results to the cloud
+        results = {'docker_container_status': 'success', 'cpp_program_status': 'success'}
+        send_results_to_cloud(results, s3_client)
+
+        # Sending information about the server to the cloud
+        send_periodic_message(s3_client)
+
+        asyncio.create_task(update_connection_status())
+        await receive_messages("images", "errors", s3_client)
+
+    except KeyboardInterrupt:
+        print("Script interrupted. Performing cleanup...")
+        # Add any cleanup or termination actions here
+    finally:
+        print("Script exiting.")
+
+
+# Use the if __name__ == "__main__" block to run the asyncio event loop
+if __name__ == "__main__":
+    try:
+        # Use asyncio.run(main()) to run the main function
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        # Handle KeyboardInterrupt separately if needed
+        print("Script interrupted. Performing cleanup...")
+    finally:
+        print("Script exiting.")

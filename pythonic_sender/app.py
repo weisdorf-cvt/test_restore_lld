@@ -5,15 +5,27 @@ import subprocess
 import threading
 import time
 import requests
+import boto3
 from aio_pika import connect_robust, ExchangeType, IncomingMessage, Message
 from flask import Flask, request, jsonify
-from config import RABBITMQ_HOST, RABBITMQ_PORT, RABBITMQ_USERNAME, RABBITMQ_PASSWORD, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_REGION, CLOUD_ENDPOINT, DEVICE_ID
+from config import RABBITMQ_HOST, RABBITMQ_PORT, RABBITMQ_USERNAME, RABBITMQ_PASSWORD, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_REGION, S3_BUCKET_NAME, CLOUD_ENDPOINT, DEVICE_ID
+from io import BytesIO
+from botocore.exceptions import NoCredentialsError
 
 # Set up logging
 import logging
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+
+# Create an S3 client
+s3 = boto3.client('s3', aws_access_key_id=AWS_ACCESS_KEY_ID, aws_secret_access_key=AWS_SECRET_ACCESS_KEY, region_name=AWS_REGION)
+
+# Your S3 bucket name
+s3_bucket_name = S3_BUCKET_NAME
+
+s3_object_key = 'server_health_info.json'  # You can adjust the object key as needed
 
 # Define global variable
 connection_status = False
@@ -144,6 +156,21 @@ async def process_message(message: IncomingMessage) -> None:
                     logger.error("Error uploading data - HTTP Status Code: %s", response.status_code)
                     print(f"Error uploading data - HTTP Status Code: {response.status_code}")
 
+                # Use the S3 client to upload the data to an S3 bucket
+                s3_object_key = f'{message_headers["type"]}/{message_headers["lat"]}_{message_headers["lon"]}.json'
+                s3.upload_fileobj(
+                    BytesIO(json.dumps(message_body).encode('utf-8')),
+                    s3_bucket_name,
+                    s3_object_key
+                )
+
+                logger.info("Data uploaded to S3 successfully")
+                print("Data uploaded to S3 successfully")
+
+        except NoCredentialsError:
+            logger.error("AWS credentials not available. Unable to upload data to S3.")
+            print("AWS credentials not available. Unable to upload data to S3.")
+
         except Exception as e:
             logger.error("Error uploading data: %s", e)
             print(f"Error uploading data: {e}")
@@ -193,6 +220,21 @@ async def process_udp_message(message: IncomingMessage) -> None:
                 logger.info("Data sent via UDP to %s:%s", udp_host, udp_port)
                 print(f"Data sent via UDP to {udp_host}:{udp_port}")
 
+                # Use the S3 client to upload the data to an S3 bucket
+                s3_object_key = f'{message_headers["type"]}/{message_headers["lat"]}_{message_headers["lon"]}.json'
+                s3.upload_fileobj(
+                    BytesIO(json.dumps(data).encode('utf-8')),
+                    s3_bucket_name,
+                    s3_object_key
+                )
+
+                logger.info("Data uploaded to S3 successfully")
+                print("Data uploaded to S3 successfully")
+
+        except NoCredentialsError:
+            logger.error("AWS credentials not available. Unable to upload data to S3.")
+            print("AWS credentials not available. Unable to upload data to S3.")
+
         except Exception as e:
             logger.error("Error sending data via UDP: %s", e)
             print(f"Error sending data via UDP: {e}")
@@ -200,6 +242,7 @@ async def process_udp_message(message: IncomingMessage) -> None:
     else:
         logger.error("CONNECTION ERROR PUBLISHING TO ERROR QUEUE!")
         print("CONNECTION ERROR PUBLISHING TO ERROR QUEUE!")
+
         await error_queue.bind(error_exchange)
         error_message = Message(body=message_body, headers=message_headers)
         error_message.expiration = 60
@@ -248,6 +291,24 @@ def send_periodic_message():
 
         except Exception as e:
             print(f"Error sending health information: {e}")
+
+        try:
+            
+            # Upload information to S3
+            s3.put_object(
+                Bucket=s3_bucket_name,
+                Key=s3_object_key,
+                Body=json.dumps(server_info),
+                ContentType='application/json'
+            )
+
+            print("Health information uploaded to S3 successfully")
+
+        except NoCredentialsError:
+            print("AWS credentials not available. Unable to upload data to S3.")
+        except Exception as e:
+            print(f"Error uploading health information to S3: {e}")
+
 
         # Sleep for 10 minutes
         time.sleep(600)

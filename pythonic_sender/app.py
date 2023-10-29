@@ -410,8 +410,8 @@ def check_and_launch_cpp_program():
 
     Records the result of the operation and sends a POST request to a cloud address.
 
-    Raises:
-        subprocess.CalledProcessError: If a subprocess call fails.
+    Returns:
+        tuple: A tuple containing success flag (bool) and a message (str).
     """
     try:
         # Check if the C++ program is running
@@ -419,16 +419,19 @@ def check_and_launch_cpp_program():
             if not subprocess.run(['pgrep', '-f', './main decklink 1'], capture_output=True).stdout.strip():
                 # If neither decklink 0 nor decklink 1 is running, launch decklink 0
                 subprocess.run(['../build/main', 'decklink', '0'])
+                return True, "C++ program launched successfully."
             else:
                 # If decklink 1 is running, launch decklink 2
                 subprocess.run(['../build/main', 'decklink', '2'])
+                return True, "C++ program launched successfully."
         else:
             # If decklink 0 is running, launch decklink 1
             subprocess.run(['../build/main', 'decklink', '1'])
-        logger.info("C++ program launched successfully.")
+            return True, "C++ program launched successfully."
     except subprocess.CalledProcessError as e:
         logger.error(f"Error checking and launching C++ program: {e}")
         # Handle the error as needed
+        return False, f"Error checking and launching C++ program: {e}"
 
 
 # Send results to a cloud endpoint.
@@ -485,8 +488,9 @@ async def main():
     print(f"Success: {success}, Message: {message}")()
 
     # Check and launch the C++ program
-    check_and_launch_cpp_program()
-
+    success, message = check_and_launch_cpp_program()
+    print(f"Success: {success}, Message: {message}")
+    
     # Assuming you want to send the results to the cloud
     results = {'docker_container_status': 'success', 'cpp_program_status': 'success'}
     send_results_to_cloud(results, s3_client)

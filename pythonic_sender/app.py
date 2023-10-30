@@ -90,7 +90,7 @@ async def receive_messages(queue_name: str, error_queue_name: str, s3_client) ->
         connection = await connect_robust("amqp://guest:guest@localhost/")
         channel = await connection.channel()
     except ConnectionError:
-        print("Failed to connect to RabbitMQ")
+        logger.error("Failed to connect to RabbitMQ")
         return
 
     # Create an exchange and a queue, and bind them together
@@ -151,7 +151,6 @@ async def process_message(message: IncomingMessage, s3_client) -> None:
     if connection_status:
         try:
             logger.info("Processing message with headers: %s", message_headers)
-            print("YAS")
 
             # Check if message_headers exist before using it
             if message_headers:
@@ -167,10 +166,8 @@ async def process_message(message: IncomingMessage, s3_client) -> None:
 
                 if response.status_code == 200:
                     logger.info("Data uploaded successfully")
-                    print("Data uploaded successfully")
                 else:
                     logger.error("Error uploading data - HTTP Status Code: %s", response.status_code)
-                    print(f"Error uploading data - HTTP Status Code: {response.status_code}")
 
                 # Use the S3 client to upload the data to an S3 bucket
                 s3_object_key = f'{message_headers["type"]}/{message_headers["lat"]}_{message_headers["lon"]}.json'
@@ -181,18 +178,14 @@ async def process_message(message: IncomingMessage, s3_client) -> None:
                 )
 
                 logger.info("Data uploaded to S3 successfully")
-                print("Data uploaded to S3 successfully")
 
         except NoCredentialsError:
             logger.error("AWS credentials not available. Unable to upload data to S3.")
-            print("AWS credentials not available. Unable to upload data to S3.")
 
         except Exception as e:
             logger.error("Error uploading data: %s", e)
-            print(f"Error uploading data: {e}")
     else:
         logger.error("CONNECTION ERROR PUBLISHING TO ERROR QUEUE!")
-        print("CONNECTION ERROR PUBLISHING TO ERROR QUEUE!")
         await error_queue.bind(error_exchange)
         error_message = Message(body=message_body, headers=message_headers)
         error_message.expiration = 60
@@ -218,7 +211,6 @@ async def process_udp_message(message: IncomingMessage, s3_client) -> None:
     if connection_status:
         try:
             logger.info("Processing UDP message with headers: %s", message_headers)
-            print("YAS")
 
             # Check if message_headers exist before using it
             if message_headers:
@@ -235,7 +227,6 @@ async def process_udp_message(message: IncomingMessage, s3_client) -> None:
                     udp_socket.sendto(json_data.encode(), (udp_host, udp_port))
 
                 logger.info("Data sent via UDP to %s:%s", udp_host, udp_port)
-                print(f"Data sent via UDP to {udp_host}:{udp_port}")
 
                 # Use the S3 client to upload the data to an S3 bucket
                 s3_object_key = f'{message_headers["type"]}/{message_headers["lat"]}_{message_headers["lon"]}.json'
@@ -246,19 +237,15 @@ async def process_udp_message(message: IncomingMessage, s3_client) -> None:
                 )
 
                 logger.info("Data uploaded to S3 successfully")
-                print("Data uploaded to S3 successfully")
 
         except NoCredentialsError:
             logger.error("AWS credentials not available. Unable to upload data to S3.")
-            print("AWS credentials not available. Unable to upload data to S3.")
 
         except Exception as e:
             logger.error("Error sending data via UDP: %s", e)
-            print(f"Error sending data via UDP: {e}")
             return
     else:
         logger.error("CONNECTION ERROR PUBLISHING TO ERROR QUEUE!")
-        print("CONNECTION ERROR PUBLISHING TO ERROR QUEUE!")
 
         await error_queue.bind(error_exchange)
         error_message = Message(body=message_body, headers=message_headers)
@@ -307,11 +294,10 @@ def send_periodic_message(s3_client):
                 # Send information to the cloud
                 response = requests.post(cloud_endpoint, device_id, json=server_info)
                 response.raise_for_status()  # Raise an error for bad responses
-
-                print(f"Health information sent to the cloud. Response: {response.text}")
+                logger.info("Health information sent to the cloud. Response: {response.text}")
 
             except Exception as e:
-                print(f"Error sending health information: {e}")
+                logger.error(f"Error sending health information: {e}")
 
             try:
             
@@ -323,12 +309,12 @@ def send_periodic_message(s3_client):
                     ContentType='application/json'
                 )
 
-                print("Health information uploaded to S3 successfully")
+                logger.info("Health information uploaded to S3 successfully")
 
             except NoCredentialsError:
-                print("AWS credentials not available. Unable to upload data to S3.")
+                logger.error("AWS credentials not available. Unable to upload data to S3.")
             except Exception as e:
-                print(f"Error uploading health information to S3: {e}")
+                 logger.error("Error uploading health information to S3: {e}")
 
 
             # Sleep for 10 minutes
@@ -337,12 +323,12 @@ def send_periodic_message(s3_client):
         except Exception as e:
             import traceback
             traceback.print_exc()
-            print(f"An error occurred: {e}")
+            logger.error(f"An error occurred: {e}")
 
 
 # Set up a handler for thread exceptions
 def thread_exception_handler(args):
-    print(f"Exception in thread: {args.exception}")
+    logger.info("Exception in thread: {args.exception}")
 
 
 # Route to run the Docker container
@@ -500,11 +486,11 @@ async def main():
 
         # Check and start the Docker container
         success, message = check_and_start_docker_container()
-        print(f"Success: {success}, Message: {message}")()
+        logger.info("Success: {success}, Message: {message}")()
 
         # Check and launch the C++ program
         success, message = check_and_launch_cpp_program()
-        print(f"Success: {success}, Message: {message}")
+        logger.info("Success: {success}, Message: {message}")
         
         # Assuming you want to send the results to the cloud
         results = {'docker_container_status': 'success', 'cpp_program_status': 'success'}
@@ -517,10 +503,10 @@ async def main():
         await receive_messages("images", "errors", s3_client)
 
     except KeyboardInterrupt:
-        print("Script interrupted. Performing cleanup...")
+        logger.info("Script interrupted. Performing cleanup...")
         # Add any cleanup or termination actions here
     finally:
-        print("Script exiting.")
+        logger.info("Script exiting.")
 
 
 # Use the if __name__ == "__main__" block to run the asyncio event loop
@@ -530,6 +516,6 @@ if __name__ == "__main__":
         asyncio.run(main())
     except KeyboardInterrupt:
         # Handle KeyboardInterrupt separately if needed
-        print("Script interrupted. Performing cleanup...")
+        logger.info("Script interrupted. Performing cleanup...")
     finally:
-        print("Script exiting.")
+        logger.info("Script exiting.")

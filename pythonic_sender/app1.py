@@ -53,25 +53,46 @@ def start_flask_app():
         return False
 
 
-# Endpoint to get system information
+# Endpoint to get detailed system information
 @app.route('/system-info', methods=['GET'])
 def system_info():
     """
-    Endpoint to get system information.
+    Endpoint to get detailed system information.
 
     Returns:
         dict: System information.
     """
     cpu_percent = psutil.cpu_percent()
     memory_info = psutil.virtual_memory()
+    disk_usage = psutil.disk_usage('/')
+
+    total_memory_bytes = memory_info.total
+
+    # Convert total memory from bytes to gigabytes, megabytes, and bytes
+    total_memory_gb = total_memory_bytes / (1024 ** 3)  # Bytes to Gigabytes
+    total_memory_mb = total_memory_bytes / (1024 ** 2)  # Bytes to Megabytes
+    total_memory_bytes_remainder = total_memory_bytes % (1024 ** 2)  # Remaining bytes
+
+    # Format memory values with two decimal places
+    total_memory_gb_formatted = '{:.2f}'.format(total_memory_gb)
+    total_memory_mb_formatted = '{:.2f}'.format(total_memory_mb)
+    total_memory_bytes_remainder_formatted = '{:.2f}'.format(total_memory_bytes_remainder)
 
     return jsonify({
         'cpu_percent': cpu_percent,
         'memory_info': {
-            'total': memory_info.total,
-            'available': memory_info.available,
-            'percent': memory_info.percent,
+            'total_memory_gb': total_memory_gb_formatted,
+            'total_memory_mb': total_memory_mb_formatted,
+            'total_memory_bytes_remainder': total_memory_bytes_remainder_formatted,
+            'memory_percent': '{:.2f}'.format(memory_info.percent),
+        },
+        'disk_usage': {
+            'total_disk_space': disk_usage.total,
+            'used_disk_space': disk_usage.used,
+            'free_disk_space': disk_usage.free,
+            'disk_percent': disk_usage.percent,
         }
+        # Add more details as needed
     })
 
 
@@ -150,9 +171,13 @@ def create_s3_connection_thread(access_key_id, secret_access_key, region_name):
         region_name (str): AWS region name.
 
     Returns:
-        Tuple[bool, boto3.client]: A tuple containing a boolean indicating success and the S3 client.
+        bool: Success status.
+        boto3.client: An instance of the S3 client.    
     """
+
     global s3_client  # Access the global variable
+    success = False
+
     try:
         s3_client = asyncio.run(create_s3_client(access_key_id, secret_access_key, region_name))
         logger.info("S3 client created successfully.")
@@ -402,27 +427,6 @@ async def process_udp_message(message: IncomingMessage, s3_client) -> None:
     await message.ack()
 
 
-# # Start threads from the provided list.
-# def start_threads(threads, start_event, queue):
-#     """
-#     Start threads from the provided list.
-
-#     Args:
-#         threads (list): List of threads to start.
-#         start_event (multiprocessing.Event): Event to signal when threads have been started.
-#         queue (multiprocessing.Queue): Queue to wait for threads to be started.
-#     """
-#     try:
-#         for thread in threads:
-#             thread.start()
-#             logger.info(f"Thread {thread.name} is running!")
-#         queue.put("Threads started")  # Signal that threads have been started
-#         start_event.set()  # Signal that threads have been started
-#     except Exception as e:
-#         logger.error(f"Error starting threads: {e}")
-
-
-
 # Monitor and restart threads if needed.
 def monitor_threads(threads, start_event, queue):
     """
@@ -450,7 +454,6 @@ def monitor_threads(threads, start_event, queue):
             time.sleep(5)
     except Exception as e:
         logger.error(f"Error monitoring threads: {e}")
-
 
 
 # Start threads from the provided list.
@@ -574,10 +577,11 @@ def main():
         monitor_process = multiprocessing.Process(target=monitor_threads, args=(threads, start_event, queue))
         monitor_process.start()
 
-        # Simulate the main process doing some work
-        for _ in range(10):
+         # Infinite loop to keep the script running
+        while True:
             logger.info("Main process working...")
-            time.sleep(2)
+            time.sleep(60)
+
 
     except KeyboardInterrupt:
         logger.info("Script interrupted. Performing cleanup...")
@@ -591,6 +595,7 @@ def main():
         if monitor_process:
             monitor_process.terminate()
         logger.info("Script exiting.")
+
 
 # Use the if __name__ == "__main__" block to run the script
 if __name__ == "__main__":

@@ -1,0 +1,9 @@
+Copy code
+# Ignore configuration file
+config.conf
+
+# Ignore log files
+*.log
+
+# Ignore a directory named "secrets"
+secrets/

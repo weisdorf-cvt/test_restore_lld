@@ -3,7 +3,9 @@ from io import BytesIO
 import json
 import logging
 import socket
+import threading
 import time
+from flask import Flask
 import requests
 import boto3
 from botocore.exceptions import NoCredentialsError
@@ -12,6 +14,9 @@ from aio_pika import connect_robust, ExchangeType, IncomingMessage, Message
 # Configure logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+# Initialize app as a global variable
+app = Flask(__name__)
 
 
 ########### thread1 ###########
@@ -50,7 +55,7 @@ def check_connection():
 ########### thread2 ###########
 
 #  Start the Flask app.
-def start_flask_app_thread(app):
+def start_flask_app_thread():
     """
     Start the Flask app.
 
@@ -180,8 +185,129 @@ def send_periodic_message_thread(s3_client, cloud_endpoint, device_id, s3_bucket
 ########### thread5 ###########
 
 
-# Connects to RabbitMQ, declares exchanges and queues, and consumes messages.
-async def receive_messages_thread(queue_name: str, error_queue_name: str, s3_client, s3_bucket_name, cloud_endpoint) -> None:
+# # Connects to RabbitMQ, declares exchanges and queues, and consumes messages.
+# async def receive_messages(queue_name: str, error_queue_name: str, s3_client, s3_bucket_name, cloud_endpoint) -> None:
+#     """
+#     Connects to RabbitMQ, declares exchanges and queues, and consumes messages.
+
+#     Args:
+#         queue_name (str): The name of the queue for normal messages.
+#         error_queue_name (str): The name of the queue for error messages.
+#         s3_client (boto3.client): An instance of the S3 client.
+#         s3_bucket_name (str): The name of the S3 bucket to upload health information to.
+#         cloud_endpoint: cloud endpoint to send the messages.
+#     """
+#     # Connect to RabbitMQ and open a channel
+#     try:
+#         connection = await connect_robust("amqp://guest:guest@localhost/")
+#         channel = await connection.channel()
+#     except ConnectionError:
+#         logger.error("Failed to connect to RabbitMQ")
+#         return
+
+#     # Create an exchange and a queue, and bind them together
+#     exchange = await channel.declare_exchange("images-exchange", ExchangeType.FANOUT)
+#     queue = await channel.declare_queue(queue_name, durable=False)
+#     global error_exchange
+#     global error_queue
+#     error_exchange = await channel.declare_exchange("error-exchange", ExchangeType.FANOUT)
+#     error_queue = await channel.declare_queue(error_queue_name, durable=True)
+
+#     await queue.bind(exchange)
+#     await error_queue.bind(error_exchange)
+
+#     # Set up a callback to process messages as they are received
+#     async def message_callback(message: IncomingMessage):
+#         """
+#         Callback function to process incoming messages.
+
+#         Args:
+#             message (IncomingMessage): The incoming message.
+#         """
+#         # Process the message
+#         await process_message(message, s3_client, s3_bucket_name, cloud_endpoint)
+
+#     # Start consuming messages from the queue
+#     global connection_status
+#     connection_status = await check_connection()
+#     if connection_status:
+#         await error_queue.consume(message_callback)
+#     await queue.consume(message_callback)
+
+#     # Wait indefinitely
+#     event = asyncio.Event()
+#     while not event.is_set():
+#         try:
+#             await asyncio.sleep(1)
+#         except asyncio.CancelledError:
+#             break
+
+#     # Close the channel and connection
+#     await channel.close()
+#     await connection.close()
+
+# # Sending using the TCP protocol
+# async def process_message(message: IncomingMessage, s3_client, s3_bucket_name, cloud_endpoint) -> None:
+#     """
+#     Processes an incoming message by sending it using the TCP protocol.
+
+#     Args:
+#         message (IncomingMessage): The incoming message.
+#         s3_client (boto3.client): An instance of the S3 client.
+#         s3_bucket_name (str): The name of the S3 bucket to upload health information to.
+#         cloud_endpoint: cloud endpoint to send the messages.
+#     """
+#     # Get the body and headers from the message
+#     message_body = message.body
+#     message_headers = message.headers
+
+#     if connection_status:
+#         try:
+#             logger.info("Processing message with headers: %s", message_headers)
+
+#             # Check if message_headers exist before using it
+#             if message_headers:
+#                 # Create headers for the POST request
+#                 custom_headers = {'Content-Type': 'application/json'}
+
+#                 # Send the POST request with both message data and headers
+#                 response = requests.post(
+#                     cloud_endpoint + '/upload',
+#                     json=message_body,
+#                     headers={**custom_headers, **message_headers}
+#                 )
+
+#                 if response.status_code == 200:
+#                     logger.info("Data uploaded successfully")
+#                 else:
+#                     logger.error("Error uploading data - HTTP Status Code: %s", response.status_code)
+
+#                 # Use the S3 client to upload the data to an S3 bucket
+#                 s3_object_key = f'{message_headers["type"]}/{message_headers["lat"]}_{message_headers["lon"]}.json'
+#                 s3_client.upload_fileobj(
+#                     BytesIO(json.dumps(message_body).encode('utf-8')),
+#                     s3_bucket_name,
+#                     s3_object_key
+#                 )
+
+#                 logger.info("Data uploaded to S3 successfully")
+
+#         except NoCredentialsError:
+#             logger.error("AWS credentials not available. Unable to upload data to S3.")
+
+#         except Exception as e:
+#             logger.error("Error uploading data: %s", e)
+#     else:
+#         logger.error("CONNECTION ERROR PUBLISHING TO ERROR QUEUE!")
+#         await error_queue.bind(error_exchange)
+#         error_message = Message(body=message_body, headers=message_headers)
+#         error_message.expiration = 60
+#         await error_exchange.publish(error_message, routing_key="errors")
+
+#     # Acknowledge the message
+#     await message.ack()
+
+def receive_messages(queue_name: str, error_queue_name: str, s3_client, s3_bucket_name, cloud_endpoint) -> None:
     """
     Connects to RabbitMQ, declares exchanges and queues, and consumes messages.
 
@@ -194,25 +320,25 @@ async def receive_messages_thread(queue_name: str, error_queue_name: str, s3_cli
     """
     # Connect to RabbitMQ and open a channel
     try:
-        connection = await connect_robust("amqp://guest:guest@localhost/")
-        channel = await connection.channel()
+        connection = connect_robust("amqp://guest:guest@localhost/")
+        channel = connection.channel()
     except ConnectionError:
         logger.error("Failed to connect to RabbitMQ")
         return
 
     # Create an exchange and a queue, and bind them together
-    exchange = await channel.declare_exchange("images-exchange", ExchangeType.FANOUT)
-    queue = await channel.declare_queue(queue_name, durable=False)
+    exchange = channel.declare_exchange("images-exchange", ExchangeType.FANOUT)
+    queue = channel.declare_queue(queue_name, durable=False)
     global error_exchange
     global error_queue
-    error_exchange = await channel.declare_exchange("error-exchange", ExchangeType.FANOUT)
-    error_queue = await channel.declare_queue(error_queue_name, durable=True)
+    error_exchange = channel.declare_exchange("error-exchange", ExchangeType.FANOUT)
+    error_queue = channel.declare_queue(error_queue_name, durable=True)
 
-    await queue.bind(exchange)
-    await error_queue.bind(error_exchange)
+    queue.bind(exchange)
+    error_queue.bind(error_exchange)
 
     # Set up a callback to process messages as they are received
-    async def message_callback(message: IncomingMessage):
+    def message_callback(message: IncomingMessage):
         """
         Callback function to process incoming messages.
 
@@ -220,29 +346,29 @@ async def receive_messages_thread(queue_name: str, error_queue_name: str, s3_cli
             message (IncomingMessage): The incoming message.
         """
         # Process the message
-        await process_message(message, s3_client, s3_bucket_name, cloud_endpoint)
+        process_message(message, s3_client, s3_bucket_name, cloud_endpoint)
 
     # Start consuming messages from the queue
     global connection_status
-    connection_status = await check_connection()
+    connection_status = check_connection()
     if connection_status:
-        await error_queue.consume(message_callback)
-    await queue.consume(message_callback)
+        error_queue.consume(message_callback)
+    queue.consume(message_callback)
 
     # Wait indefinitely
-    event = asyncio.Event()
+    event = threading.Event()
     while not event.is_set():
         try:
-            await asyncio.sleep(1)
-        except asyncio.CancelledError:
+            time.sleep(1)
+        except KeyboardInterrupt:
             break
 
     # Close the channel and connection
-    await channel.close()
-    await connection.close()
+    channel.close()
+    connection.close()
 
 # Sending using the TCP protocol
-async def process_message(message: IncomingMessage, s3_client, s3_bucket_name, cloud_endpoint) -> None:
+def process_message(message: IncomingMessage, s3_client, s3_bucket_name, cloud_endpoint) -> None:
     """
     Processes an incoming message by sending it using the TCP protocol.
 
@@ -294,16 +420,17 @@ async def process_message(message: IncomingMessage, s3_client, s3_bucket_name, c
             logger.error("Error uploading data: %s", e)
     else:
         logger.error("CONNECTION ERROR PUBLISHING TO ERROR QUEUE!")
-        await error_queue.bind(error_exchange)
+        error_queue.bind(error_exchange)
         error_message = Message(body=message_body, headers=message_headers)
         error_message.expiration = 60
-        await error_exchange.publish(error_message, routing_key="errors")
+        error_exchange.publish(error_message, routing_key="errors")
 
     # Acknowledge the message
-    await message.ack()
+    message.ack()
+
 
 # Sending using the UDP protocol
-async def process_udp_message(message: IncomingMessage, s3_client, s3_bucket_name, cloud_endpoint) -> None:
+def process_udp_message(message: IncomingMessage, s3_client, s3_bucket_name, cloud_endpoint) -> None:
     """
     Processes an incoming message by sending it using the UDP protocol.
 
@@ -358,11 +485,11 @@ async def process_udp_message(message: IncomingMessage, s3_client, s3_bucket_nam
     else:
         logger.error("CONNECTION ERROR PUBLISHING TO ERROR QUEUE!")
 
-        await error_queue.bind(error_exchange)
+        error_queue.bind(error_exchange)
         error_message = Message(body=message_body, headers=message_headers)
         error_message.expiration = 60
-        await error_exchange.publish(error_message, routing_key="errors")
+        error_exchange.publish(error_message, routing_key="errors")
 
     # Acknowledge the message
-    await message.ack()
+    message.ack()
 

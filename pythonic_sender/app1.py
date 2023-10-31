@@ -12,6 +12,7 @@ import requests
 import boto3
 import subprocess
 import configparser
+import os
 from aio_pika import connect_robust, ExchangeType, IncomingMessage, Message
 from botocore.exceptions import NoCredentialsError
 
@@ -478,7 +479,6 @@ def monitor_threads(threads, start_event, queue):
         logger.error(f"Error monitoring threads: {e}")
 
 
-
 # Route to run the Docker container
 @app.route('/run_docker_container', methods=['POST'])
 def run_docker_container():
@@ -574,19 +574,17 @@ def check_and_launch_cpp_program():
 
 
 # Send results to a cloud endpoint.
-def send_results_to_cloud(results, s3_client):
+def send_results_to_cloud(results, s3_client, cloud_endpoint):
     """
     Send results to a cloud endpoint and upload results to AWS S3.
 
     Args:
         results (dict): Results to be sent to the cloud.
         s3_client (boto3.client): An instance of the S3 client.
-
+        cloud_endpoint: cloud endpoint to send the results
     Raises:
         requests.RequestException: If a request to the cloud fails.
     """
-    # Assuming you have a cloud endpoint to send the results
-    cloud_endpoint = 'http://your-cloud-endpoint'
     try:
         # Send a POST request with the results to the cloud endpoint
         response = requests.post(cloud_endpoint, json=results)
@@ -667,7 +665,7 @@ def main():
         # Read the configuration
         config = read_config()
 
-        # Access values
+        # Access configuration values
         aws_access_key_id = config.get('Credentials', 'AWS_ACCESS_KEY_ID')
         aws_secret_access_key = config.get('Credentials', 'AWS_SECRET_ACCESS_KEY')
         region_name = config.get('Credentials', 'AWS_REGION')
@@ -678,11 +676,20 @@ def main():
         rabbitmq_port = config.get('Credentials','RABBITMQ_PORT')
         rabbitmq_username = config.get('Credentials','RABBITMQ_USERNAME')
         rabbitmq_password = config.get('Credentials','RABBITMQ_PASSWORD')
-    except Exception as e:
-        logger.error(f"Error stopping threads: {e}")
 
+    except Exception as e:
+        logger.error(f"Failed to access values from the configuration: {e}")
+        # Handle the error as needed, e.g., exit the script or use default values
 
     try:
+
+        # Check and start the Docker container
+        success, message = check_and_start_docker_container()
+        logger.info(f"Success: {success}, Message: {message}")
+
+        # Check and launch the C++ program
+        success, message = check_and_launch_cpp_program()
+        logger.info(f"Success: {success}, Message: {message}")
         
         # List of threads
         threads = []
@@ -727,6 +734,11 @@ def main():
         # Create a process to monitor and restart threads
         monitor_process = multiprocessing.Process(target=monitor_threads, args=(threads, start_event, queue))
         monitor_process.start()
+
+        # Assuming you want to send the results to the cloud
+        results = {'docker_container_status': 'success', 'cpp_program_status': 'success'}
+        send_results_to_cloud(results, s3_client, cloud_endpoint)
+
 
          # Infinite loop to keep the script running
         while True:

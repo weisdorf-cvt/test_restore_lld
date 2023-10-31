@@ -612,8 +612,6 @@ def send_results_to_cloud(results, s3_client):
         # Handle the error as needed
 
 
-
-
 # Start threads from the provided list.
 def start_threads(threads, start_event, queue):
     """
@@ -676,7 +674,10 @@ def main():
         s3_bucket_name = config.get('Credentials','S3_BUCKET_NAME')
         device_id = config.get('Credentials','DEVICE_ID')
         cloud_endpoint = config.get('Credentials','CLOUD_ENDPOINT')
-
+        rabbitmq_host = config.get('Credentials','RABBITMQ_HOST')
+        rabbitmq_port = config.get('Credentials','RABBITMQ_PORT')
+        rabbitmq_username = config.get('Credentials','RABBITMQ_USERNAME')
+        rabbitmq_password = config.get('Credentials','RABBITMQ_PASSWORD')
     except Exception as e:
         logger.error(f"Error stopping threads: {e}")
 

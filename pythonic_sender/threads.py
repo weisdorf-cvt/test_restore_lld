@@ -118,7 +118,7 @@ def create_s3_connection_thread(access_key_id, secret_access_key, region_name):
 ########### thread4 ###########
 
 # Function to send a periodic message to the cloud about the server's health.
-def send_periodic_message(s3_client, cloud_endpoint, device_id, s3_bucket_name, s3_object_key):
+def send_periodic_message_thread(s3_client, cloud_endpoint, device_id, s3_bucket_name, s3_object_key):
     """
     Function to send a periodic message to the cloud about the server's health.
 

@@ -102,22 +102,6 @@ def system_info():
     })
 
 
-# Worker thread function.
-def worker_thread(thread_name):
-    """
-    Worker thread function.
-
-    Args:
-        thread_name (str): Name of the thread.
-    """
-    try:
-        while True:
-            logger.info(f"Thread {thread_name} working...")
-            time.sleep(1)
-    except Exception as e:
-        logger.error(f"Thread {thread_name} encountered an error: {e}")
-
-
 # Route to run the Docker container
 @app.route('/run_docker_container', methods=['POST'])
 def run_docker_container():
@@ -185,6 +169,22 @@ def send_results_to_cloud(results, s3_client, cloud_endpoint):
         # Handle the error as needed
 
 
+# Worker thread function.
+def worker_thread(thread_name):
+    """
+    Worker thread function.
+
+    Args:
+        thread_name (str): Name of the thread.
+    """
+    try:
+        while True:
+            logger.info(f"Thread {thread_name} working...")
+            time.sleep(1)
+    except Exception as e:
+        logger.error(f"Thread {thread_name} encountered an error: {e}")
+
+
 # Main function to run the program.
 def main():
     """
@@ -234,7 +234,7 @@ def main():
         threads.append(internet_check_thread)
 
         # Add Flask thread to the list
-        flask_thread = threading.Thread(target=start_flask_app_thread, daemon=True, args=(), name="flask-thread")
+        flask_thread = threading.Thread(target=start_flask_app_thread, daemon=True, args=(app,), name="flask-thread")
         threads.append(flask_thread)
 
         # Add thread for creating S3 connection
@@ -244,8 +244,6 @@ def main():
         # Add thread forfor sending periodic messages
         periodic_thread = threading.Thread(target=send_periodic_message_thread, daemon=True, args=(s3_client, cloud_endpoint, device_id, s3_bucket_name, s3_object_key), name="periodic_thread")
         threads.append(periodic_thread)
-
-        # asyncio.create_task(update_connection_status_thread())
 
          # Add thread for receive_messages
         receive_messages_thread = threading.Thread(target=receive_messages, args=("images", "errors", s3_client, s3_bucket_name, cloud_endpoint), daemon=True, name="receive-messages-thread")

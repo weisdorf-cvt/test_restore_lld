@@ -5,5 +5,8 @@ config.conf
 # Ignore log files
 *.log
 
+# Ignore conf files
+*.conf
+
 # Ignore a directory named "secrets"
 secrets/

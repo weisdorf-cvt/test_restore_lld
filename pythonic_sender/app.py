@@ -55,7 +55,7 @@ def read_config(file_path='config.conf'):
 
 
 #  Start the Flask app.
-def start_flask_app():
+def start_flask_app_thread():
     """
     Start the Flask app.
 
@@ -267,7 +267,7 @@ def send_periodic_message(s3_client, cloud_endpoint, device_id, s3_bucket_name):
 
 
 # Connects to RabbitMQ, declares exchanges and queues, and consumes messages.
-async def receive_messages_thread(queue_name: str, error_queue_name: str, s3_client, s3_bucket_name) -> None:
+async def receive_messages_thread(queue_name: str, error_queue_name: str, s3_client, s3_bucket_name, cloud_endpoint) -> None:
     """
     Connects to RabbitMQ, declares exchanges and queues, and consumes messages.
 
@@ -276,6 +276,7 @@ async def receive_messages_thread(queue_name: str, error_queue_name: str, s3_cli
         error_queue_name (str): The name of the queue for error messages.
         s3_client (boto3.client): An instance of the S3 client.
         s3_bucket_name (str): The name of the S3 bucket to upload health information to.
+        cloud_endpoint: cloud endpoint to send the messages.
     """
     # Connect to RabbitMQ and open a channel
     try:
@@ -305,7 +306,7 @@ async def receive_messages_thread(queue_name: str, error_queue_name: str, s3_cli
             message (IncomingMessage): The incoming message.
         """
         # Process the message
-        await process_message(message, s3_client, s3_bucket_name)
+        await process_message(message, s3_client, s3_bucket_name, cloud_endpoint)
 
     # Start consuming messages from the queue
     global connection_status
@@ -328,7 +329,7 @@ async def receive_messages_thread(queue_name: str, error_queue_name: str, s3_cli
 
 
 # Sending using the TCP protocol
-async def process_message(message: IncomingMessage, s3_client, s3_bucket_name) -> None:
+async def process_message(message: IncomingMessage, s3_client, s3_bucket_name, cloud_endpoint) -> None:
     """
     Processes an incoming message by sending it using the TCP protocol.
 
@@ -336,6 +337,7 @@ async def process_message(message: IncomingMessage, s3_client, s3_bucket_name) -
         message (IncomingMessage): The incoming message.
         s3_client (boto3.client): An instance of the S3 client.
         s3_bucket_name (str): The name of the S3 bucket to upload health information to.
+        cloud_endpoint: cloud endpoint to send the messages.
     """
     # Get the body and headers from the message
     message_body = message.body
@@ -352,7 +354,7 @@ async def process_message(message: IncomingMessage, s3_client, s3_bucket_name) -
 
                 # Send the POST request with both message data and headers
                 response = requests.post(
-                    'http://your-server-url/upload',
+                    cloud_endpoint + '/upload',
                     json=message_body,
                     headers={**custom_headers, **message_headers}
                 )
@@ -389,7 +391,7 @@ async def process_message(message: IncomingMessage, s3_client, s3_bucket_name) -
 
 
 # Sending using the UDP protocol
-async def process_udp_message(message: IncomingMessage, s3_client, s3_bucket_name) -> None:
+async def process_udp_message(message: IncomingMessage, s3_client, s3_bucket_name, cloud_endpoint) -> None:
     """
     Processes an incoming message by sending it using the UDP protocol.
 
@@ -397,6 +399,7 @@ async def process_udp_message(message: IncomingMessage, s3_client, s3_bucket_nam
         message (IncomingMessage): The incoming message.
         s3_client (boto3.client): An instance of the S3 client.
         s3_bucket_name (str): The name of the S3 bucket to upload health information to.
+        cloud_endpoint: cloud endpoint to send the messages.
     """
     # Get the body and headers from the message
     message_body = message.body
@@ -418,9 +421,11 @@ async def process_udp_message(message: IncomingMessage, s3_client, s3_bucket_nam
                 udp_host = '127.0.0.1'  # Replace with the actual UDP server address
                 udp_port = 12345  # Replace with the actual UDP server port
                 with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as udp_socket:
-                    udp_socket.sendto(json_data.encode(), (udp_host, udp_port))
+                    # udp_socket.sendto(json_data.encode(), (udp_host, udp_port))
+                    udp_socket.sendto(json_data.encode(), (cloud_endpoint + '/upload'))
 
                 logger.info("Data sent via UDP to %s:%s", udp_host, udp_port)
+                logger.info("Data sent via UDP to %s:%s", cloud_endpoint + '/upload')
 
                 # Use the S3 client to upload the data to an S3 bucket
                 s3_object_key = f'{message_headers["type"]}/{message_headers["lat"]}_{message_headers["lon"]}.json'
@@ -699,7 +704,7 @@ def main():
         threads.append(internet_check_thread)
 
         # Add Flask thread to the list
-        flask_thread = threading.Thread(target=start_flask_app, daemon=True, name="flask-thread")
+        flask_thread = threading.Thread(target=start_flask_app_thread, daemon=True, args=(app), name="flask-thread")
         threads.append(flask_thread)
 
         # Add thread for creating S3 connection
@@ -707,7 +712,7 @@ def main():
         threads.append(s3_connection_thread)
 
         # Add thread forfor sending periodic messages
-        periodic_thread = threading.Thread(target=send_periodic_message, daemon=True, args=(s3_client, cloud_endpoint, device_id, s3_bucket_name), name="periodic_thread")
+        periodic_thread = threading.Thread(target=send_periodic_message, daemon=True, args=(s3_client, cloud_endpoint, device_id, s3_bucket_name, s3_object_key), name="periodic_thread")
         threads.append(periodic_thread)
 
         # asyncio.create_task(update_connection_status_thread())
@@ -715,7 +720,7 @@ def main():
          # Add thread for receive_messages
         receive_messages_thread = threading.Thread(
             target=receive_messages_thread,
-            args=("images", "errors", s3_client, s3_bucket_name),
+            args=("images", "errors", s3_client, s3_bucket_name, cloud_endpoint),
             daemon=True,
             name="receive-messages-thread"
         )

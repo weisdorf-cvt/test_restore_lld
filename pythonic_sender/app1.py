@@ -10,6 +10,7 @@ from flask import Flask, request, jsonify
 import psutil
 import requests
 import boto3
+import subprocess
 import configparser
 from aio_pika import connect_robust, ExchangeType, IncomingMessage, Message
 from botocore.exceptions import NoCredentialsError
@@ -475,6 +476,142 @@ def monitor_threads(threads, start_event, queue):
             time.sleep(5)
     except Exception as e:
         logger.error(f"Error monitoring threads: {e}")
+
+
+
+# Route to run the Docker container
+@app.route('/run_docker_container', methods=['POST'])
+def run_docker_container():
+    """
+    Endpoint to run the docker container.
+
+    Returns:
+        tuple: A tuple containing a JSON response and HTTP status code.
+    """
+    # Run the docker container
+    # subprocess.Popen(['../build/main', 'decklink', '0'])
+    check_and_start_docker_container()
+    return jsonify({'message': 'C++ output file launched'}), 200
+
+
+# Check if the Docker container is running, and start it if not.
+def check_and_start_docker_container():
+    """
+    Check if the Docker container is running, and start it if not.
+
+    Records the result of the operation and sends a POST request to a cloud address.
+
+    Returns:
+        tuple: A tuple containing success flag (bool) and a message (str).
+    """
+    try:
+        # Check if the Docker container is running
+        if not subprocess.run(['docker', 'container', 'ls', '--format', '{{.Names}}'], capture_output=True, text=True).stdout.strip():
+            # If not running, check if it exists
+            if subprocess.run(['docker', 'container', 'ls', '-a', '--format', '{{.Names}}'], capture_output=True, text=True).stdout.strip():
+                # If it exists, start the Docker container
+                subprocess.run(['docker', 'start', 'dodrio-rabbit'])
+                logger.info("Docker container started successfully.")
+                return True, "Docker container started successfully."
+            else:
+                # If it does not exist, run the Docker container
+                subprocess.run(['sudo', 'docker', 'run', '-d', '--name', 'dodrio-rabbit', '--ip', '0.0.0.0', '-p' , '15672:15672', '-p', '5672:5672', 'a389a296ebd2'])
+                logger.info("Docker container created and started successfully.")
+                return True, "Docker container created and started successfully."
+        else:
+            logger.info("Docker container is already running.")
+            return True, "Docker container is already running."
+    except subprocess.CalledProcessError as e:
+        logger.error(f"Error checking and starting Docker container: {e}")
+        # Handle the error as needed
+        return False, f"Error checking and starting Docker container: {e}"
+
+
+# Route to run the C++ output file
+@app.route('/run_cpp_output', methods=['POST'])
+def run_cpp_output():
+    """
+    Endpoint to run the C++ output file.
+
+    Returns:
+        tuple: A tuple containing a JSON response and HTTP status code.
+    """
+    # Run the C++ output file
+    # subprocess.Popen(['../build/main', 'decklink', '0'])
+    check_and_launch_cpp_program()
+    return jsonify({'message': 'C++ output file launched'}), 200
+
+
+# Check if the C++ program is running, and launch it if not.
+def check_and_launch_cpp_program():
+    """
+    Check if the C++ program is running, and launch it if not.
+
+    Records the result of the operation and sends a POST request to a cloud address.
+
+    Returns:
+        tuple: A tuple containing success flag (bool) and a message (str).
+    """
+    try:
+        # Check if the C++ program is running
+        if not subprocess.run(['pgrep', '-f', './main decklink 0'], capture_output=True).stdout.strip():
+            if not subprocess.run(['pgrep', '-f', './main decklink 1'], capture_output=True).stdout.strip():
+                # If neither decklink 0 nor decklink 1 is running, launch decklink 0
+                subprocess.run(['../build/main', 'decklink', '0'])
+                return True, "C++ program launched successfully."
+            else:
+                # If decklink 1 is running, launch decklink 2
+                subprocess.run(['../build/main', 'decklink', '2'])
+                return True, "C++ program launched successfully."
+        else:
+            # If decklink 0 is running, launch decklink 1
+            subprocess.run(['../build/main', 'decklink', '1'])
+            return True, "C++ program launched successfully."
+    except subprocess.CalledProcessError as e:
+        logger.error(f"Error checking and launching C++ program: {e}")
+        # Handle the error as needed
+        return False, f"Error checking and launching C++ program: {e}"
+
+
+# Send results to a cloud endpoint.
+def send_results_to_cloud(results, s3_client):
+    """
+    Send results to a cloud endpoint and upload results to AWS S3.
+
+    Args:
+        results (dict): Results to be sent to the cloud.
+        s3_client (boto3.client): An instance of the S3 client.
+
+    Raises:
+        requests.RequestException: If a request to the cloud fails.
+    """
+    # Assuming you have a cloud endpoint to send the results
+    cloud_endpoint = 'http://your-cloud-endpoint'
+    try:
+        # Send a POST request with the results to the cloud endpoint
+        response = requests.post(cloud_endpoint, json=results)
+        response.raise_for_status()
+        logger.info("Results sent to the cloud successfully.")
+
+        # Upload results to AWS S3
+        bucket_name = 'your-s3-bucket-name'
+        object_key = 'path/to/results.json'  # Replace with the desired S3 object key
+
+        # Convert results to JSON string
+        results_json = json.dumps(results)
+
+        # Upload to S3
+        s3_client.put_object(Body=results_json, Bucket=bucket_name, Key=object_key)
+
+        logger.info("Results uploaded to AWS S3 successfully.")
+    except requests.RequestException as e:
+        logger.error(f"Error sending results to the cloud: {e}")
+        # Handle the error as needed
+    except Exception as e:
+        logger.error(f"Error uploading results to AWS S3: {e}")
+        # Handle the error as needed
+
+
 
 
 # Start threads from the provided list.

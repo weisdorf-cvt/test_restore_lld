@@ -10,9 +10,9 @@ from flask import Flask, request, jsonify
 import psutil
 import requests
 import boto3
+import configparser
 from aio_pika import connect_robust, ExchangeType, IncomingMessage, Message
 from botocore.exceptions import NoCredentialsError
-from config import RABBITMQ_HOST, RABBITMQ_PORT, RABBITMQ_USERNAME, RABBITMQ_PASSWORD, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_REGION, S3_BUCKET_NAME, CLOUD_ENDPOINT, DEVICE_ID
 
 
 # Global flag to indicate threads should stop
@@ -28,11 +28,28 @@ app = Flask(__name__)
 # Global variable to store the `s3_client`
 s3_client = None
 
-# Your S3 bucket name
-s3_bucket_name = S3_BUCKET_NAME
-
 # Your s3 object key
 s3_object_key = 'server_health_info.json'  # You can adjust the object key as needed
+
+
+# Read configuration values from a configuration file.
+def read_config(file_path='config.conf'):
+    """
+    Read configuration values from a configuration file.
+
+    Parameters:
+        - file_path (str): The path to the configuration file. Default is 'config.conf'.
+
+    Returns:
+        - configparser.ConfigParser: A ConfigParser object containing the configuration values.
+    """
+    config = configparser.ConfigParser()
+    config.read(file_path)
+    
+    config = configparser.ConfigParser()
+    config.read(file_path)
+   
+    return config
 
 
 #  Start the Flask app.
@@ -189,7 +206,7 @@ def create_s3_connection_thread(access_key_id, secret_access_key, region_name):
 
 
 # Function to send a periodic message to the cloud about the server's health.
-def send_periodic_message(s3_client):
+def send_periodic_message(s3_client, cloud_endpoint, device_id, s3_bucket_name):
     """
     Function to send a periodic message to the cloud about the server's health.
 
@@ -197,6 +214,9 @@ def send_periodic_message(s3_client):
 
      Args:
         s3_client (boto3.client): An instance of the S3 client.
+        cloud_endpoint (str): The endpoint to send data to in the cloud.
+        device_id (str): Unique identifier for the server or device.
+        s3_bucket_name (str): The name of the S3 bucket to upload health information to.
     """
     while True:
         try:
@@ -208,8 +228,6 @@ def send_periodic_message(s3_client):
             }
 
             # Replace 'your-cloud-endpoint' with the actual endpoint to send data
-            cloud_endpoint = CLOUD_ENDPOINT
-            device_id = DEVICE_ID
             try:
                 # Send information to the cloud
                 response = requests.post(cloud_endpoint, device_id, json=server_info)
@@ -247,7 +265,7 @@ def send_periodic_message(s3_client):
 
 
 # Connects to RabbitMQ, declares exchanges and queues, and consumes messages.
-async def receive_messages_thread(queue_name: str, error_queue_name: str, s3_client) -> None:
+async def receive_messages_thread(queue_name: str, error_queue_name: str, s3_client, s3_bucket_name) -> None:
     """
     Connects to RabbitMQ, declares exchanges and queues, and consumes messages.
 
@@ -255,6 +273,7 @@ async def receive_messages_thread(queue_name: str, error_queue_name: str, s3_cli
         queue_name (str): The name of the queue for normal messages.
         error_queue_name (str): The name of the queue for error messages.
         s3_client (boto3.client): An instance of the S3 client.
+        s3_bucket_name (str): The name of the S3 bucket to upload health information to.
     """
     # Connect to RabbitMQ and open a channel
     try:
@@ -284,7 +303,7 @@ async def receive_messages_thread(queue_name: str, error_queue_name: str, s3_cli
             message (IncomingMessage): The incoming message.
         """
         # Process the message
-        await process_message(message, s3_client)
+        await process_message(message, s3_client, s3_bucket_name)
 
     # Start consuming messages from the queue
     global connection_status
@@ -307,13 +326,14 @@ async def receive_messages_thread(queue_name: str, error_queue_name: str, s3_cli
 
 
 # Sending using the TCP protocol
-async def process_message(message: IncomingMessage, s3_client) -> None:
+async def process_message(message: IncomingMessage, s3_client, s3_bucket_name) -> None:
     """
     Processes an incoming message by sending it using the TCP protocol.
 
     Args:
         message (IncomingMessage): The incoming message.
         s3_client (boto3.client): An instance of the S3 client.
+        s3_bucket_name (str): The name of the S3 bucket to upload health information to.
     """
     # Get the body and headers from the message
     message_body = message.body
@@ -367,13 +387,14 @@ async def process_message(message: IncomingMessage, s3_client) -> None:
 
 
 # Sending using the UDP protocol
-async def process_udp_message(message: IncomingMessage, s3_client) -> None:
+async def process_udp_message(message: IncomingMessage, s3_client, s3_bucket_name) -> None:
     """
     Processes an incoming message by sending it using the UDP protocol.
 
     Args:
         message (IncomingMessage): The incoming message.
         s3_client (boto3.client): An instance of the S3 client.
+        s3_bucket_name (str): The name of the S3 bucket to upload health information to.
     """
     # Get the body and headers from the message
     message_body = message.body
@@ -476,30 +497,6 @@ def start_threads(threads, start_event, queue):
         logger.error(f"Error starting threads: {e}")
 
 
-# # Monitor and restart threads if needed.
-# def monitor_threads(threads, start_event, queue):
-#     """
-#     Monitor and restart threads if needed.
-
-#     Args:
-#         threads (list): List of threads to monitor.
-#         start_event (multiprocessing.Event): Event to wait for threads to be started.
-#         queue (multiprocessing.Queue): Queue to wait for threads to be started.
-#     """
-#     queue.get()  # Wait for the signal that threads have been started
-#     start_event.wait()  # Wait for threads to be started
-#     try:
-#         while True:
-#             for thread in threads:
-#                 if not thread.is_alive():
-#                     logger.warning(f"Thread {thread.name} is not running. Restarting...")
-#                     thread.start()
-#                     logger.info(f"Thread {thread.name} restarted successfully.")
-#             time.sleep(5)
-#     except Exception as e:
-#         logger.error(f"Error monitoring threads: {e}")
-
-
 # Function to stop threads
 def stop_threads(threads):
     """
@@ -525,11 +522,27 @@ def main():
     """
     Main function to run the program.
     """
-
     # Declare the variable here
     start_process = None
     monitor_process = None
     receive_messages_thread = None  
+
+    try:
+
+        # Read the configuration
+        config = read_config()
+
+        # Access values
+        aws_access_key_id = config.get('Credentials', 'AWS_ACCESS_KEY_ID')
+        aws_secret_access_key = config.get('Credentials', 'AWS_SECRET_ACCESS_KEY')
+        region_name = config.get('Credentials', 'AWS_REGION')
+        s3_bucket_name = config.get('Credentials','S3_BUCKET_NAME')
+        device_id = config.get('Credentials','DEVICE_ID')
+        cloud_endpoint = config.get('Credentials','CLOUD_ENDPOINT')
+
+    except Exception as e:
+        logger.error(f"Error stopping threads: {e}")
+
 
     try:
         
@@ -549,7 +562,7 @@ def main():
         threads.append(s3_connection_thread)
 
         # Add thread forfor sending periodic messages
-        periodic_thread = threading.Thread(target=send_periodic_message, daemon=True, args=(s3_client,), name="periodic_thread")
+        periodic_thread = threading.Thread(target=send_periodic_message, daemon=True, args=(s3_client, cloud_endpoint, device_id, s3_bucket_name), name="periodic_thread")
         threads.append(periodic_thread)
 
         # asyncio.create_task(update_connection_status_thread())
@@ -557,7 +570,7 @@ def main():
          # Add thread for receive_messages
         receive_messages_thread = threading.Thread(
             target=receive_messages_thread,
-            args=("images", "errors", s3_client),
+            args=("images", "errors", s3_client, s3_bucket_name),
             daemon=True,
             name="receive-messages-thread"
         )

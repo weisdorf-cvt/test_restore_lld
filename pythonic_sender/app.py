@@ -1,34 +1,167 @@
 import asyncio
+from io import BytesIO
 import json
-import socket
-import subprocess
+import multiprocessing
 import threading
 import time
+import socket
+import logging
+from flask import Flask, request, jsonify
+import psutil
 import requests
 import boto3
-import logging
+import subprocess
+import configparser
+import os
 from aio_pika import connect_robust, ExchangeType, IncomingMessage, Message
-from flask import Flask, request, jsonify
-from config import RABBITMQ_HOST, RABBITMQ_PORT, RABBITMQ_USERNAME, RABBITMQ_PASSWORD, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_REGION, S3_BUCKET_NAME, CLOUD_ENDPOINT, DEVICE_ID
-from io import BytesIO
 from botocore.exceptions import NoCredentialsError
 
-# Create an S3 client
-#s3 = boto3.client('s3', aws_access_key_id=AWS_ACCESS_KEY_ID, aws_secret_access_key=AWS_SECRET_ACCESS_KEY, region_name=AWS_REGION)
 
-app = Flask(__name__)
+# Global flag to indicate threads should stop
+stop_threads_flag = False
 
-# Set up logging
+# Configure logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-# Your S3 bucket name
-s3_bucket_name = S3_BUCKET_NAME
+# Initialize app as a global variable
+app = Flask(__name__)
 
+# Global variable to store the `s3_client`
+s3_client = None
+
+# Your s3 object key
 s3_object_key = 'server_health_info.json'  # You can adjust the object key as needed
 
-# Define global variable
-connection_status = False
+
+# Read configuration values from a configuration file.
+def read_config(file_path='config.conf'):
+    """
+    Read configuration values from a configuration file.
+
+    Parameters:
+        - file_path (str): The path to the configuration file. Default is 'config.conf'.
+
+    Returns:
+        - configparser.ConfigParser: A ConfigParser object containing the configuration values.
+    """
+    config = configparser.ConfigParser()
+    config.read(file_path)
+    
+    config = configparser.ConfigParser()
+    config.read(file_path)
+   
+    return config
+
+
+#  Start the Flask app.
+def start_flask_app():
+    """
+    Start the Flask app.
+
+    Returns:
+        bool: True if the app starts successfully, False otherwise.
+    """
+    try:
+         # Run the Flask app
+        app.run(port=5000)
+        logger.info("Server started in port 5000")
+        return True
+    except Exception as e:
+        logger.error(f"Failed to start Flask app: {e}")
+        return False
+
+
+# Endpoint to get detailed system information
+@app.route('/system-info', methods=['GET'])
+def system_info():
+    """
+    Endpoint to get detailed system information.
+
+    Returns:
+        dict: System information.
+    """
+    cpu_percent = psutil.cpu_percent()
+    memory_info = psutil.virtual_memory()
+    disk_usage = psutil.disk_usage('/')
+
+    total_memory_bytes = memory_info.total
+
+    # Convert total memory from bytes to gigabytes, megabytes, and bytes
+    total_memory_gb = total_memory_bytes / (1024 ** 3)  # Bytes to Gigabytes
+    total_memory_mb = total_memory_bytes / (1024 ** 2)  # Bytes to Megabytes
+    total_memory_bytes_remainder = total_memory_bytes % (1024 ** 2)  # Remaining bytes
+
+    # Format memory values with two decimal places
+    total_memory_gb_formatted = '{:.2f}'.format(total_memory_gb)
+    total_memory_mb_formatted = '{:.2f}'.format(total_memory_mb)
+    total_memory_bytes_remainder_formatted = '{:.2f}'.format(total_memory_bytes_remainder)
+
+    return jsonify({
+        'cpu_percent': cpu_percent,
+        'memory_info': {
+            'total_memory_gb': total_memory_gb_formatted,
+            'total_memory_mb': total_memory_mb_formatted,
+            'total_memory_bytes_remainder': total_memory_bytes_remainder_formatted,
+            'memory_percent': '{:.2f}'.format(memory_info.percent),
+        },
+        'disk_usage': {
+            'total_disk_space': disk_usage.total,
+            'used_disk_space': disk_usage.used,
+            'free_disk_space': disk_usage.free,
+            'disk_percent': disk_usage.percent,
+        }
+        # Add more details as needed
+    })
+
+
+# Worker thread function.
+def worker_thread(thread_name):
+    """
+    Worker thread function.
+
+    Args:
+        thread_name (str): Name of the thread.
+    """
+    try:
+        while True:
+            logger.info(f"Thread {thread_name} working...")
+            time.sleep(1)
+    except Exception as e:
+        logger.error(f"Thread {thread_name} encountered an error: {e}")
+
+
+# Periodically checks the connection status and updates the global variable connection_status.
+def update_connection_status_thread():
+    """
+    Periodically checks the connection status and updates the global variable `connection_status`.
+    """
+    try:
+        while True:
+            # Check the connection status
+            connection_status = check_connection()
+            time.sleep(5)
+    except Exception as e:
+        logger.error(f"Connection status thread encountered an error: {e}")
+
+
+#Attempts to connect to a remote server to test the network connection.
+def check_connection():
+    """
+    Attempts to connect to a remote server to test the network connection.
+
+    Returns:
+        bool: True if connected, False otherwise.
+    """
+    try:
+        # Connect to a remote server to test the connection
+        socket.create_connection(("www.google.com", 80))
+        logger.info("Internet is connected.")
+        return True
+    except OSError:
+        logger.warning("Internet is not connected.")
+        return False
+
 
 # Creates and returns an S3 client.
 async def create_s3_client(access_key_id, secret_access_key, region_name):
@@ -46,37 +179,95 @@ async def create_s3_client(access_key_id, secret_access_key, region_name):
     return boto3.client('s3', aws_access_key_id=access_key_id, aws_secret_access_key=secret_access_key, region_name=region_name)
 
 
-# Periodically checks the connection status and updates the global variable connection_status.
-async def update_connection_status():
+# New thread function for creating S3 connection
+def create_s3_connection_thread(access_key_id, secret_access_key, region_name):
     """
-    Periodically checks the connection status and updates the global variable `connection_status`.
-    """
-    while True:
-        # Check the connection status
-        connection_status = await check_connection()
-        await asyncio.sleep(5)
+    Thread function for creating an S3 connection.
 
-
-#Attempts to connect to a remote server to test the network connection.
-async def check_connection():
-    """
-    Attempts to connect to a remote server to test the network connection.
+    Args:
+        access_key_id (str): AWS access key ID.
+        secret_access_key (str): AWS secret access key.
+        region_name (str): AWS region name.
 
     Returns:
-        bool: True if connected, False otherwise.
+        bool: Success status.
+        boto3.client: An instance of the S3 client.    
     """
+
+    global s3_client  # Access the global variable
+    success = False
+
     try:
-        # Connect to a remote server to test the connection
-        socket.create_connection(("www.google.com", 80))
-        logger.info("Connected")
-        return True
-    except OSError:
-        logger.error("Not Connected")
-        return False
+        s3_client = asyncio.run(create_s3_client(access_key_id, secret_access_key, region_name))
+        logger.info("S3 client created successfully.")
+        success = True
+    except Exception as e:
+        logger.error(f"Failed to create S3 client: {e}")
+
+    return success, s3_client
+
+
+# Function to send a periodic message to the cloud about the server's health.
+def send_periodic_message(s3_client, cloud_endpoint, device_id, s3_bucket_name):
+    """
+    Function to send a periodic message to the cloud about the server's health.
+
+    This function runs in a background thread and sends a message every 10 minutes.
+
+     Args:
+        s3_client (boto3.client): An instance of the S3 client.
+        cloud_endpoint (str): The endpoint to send data to in the cloud.
+        device_id (str): Unique identifier for the server or device.
+        s3_bucket_name (str): The name of the S3 bucket to upload health information to.
+    """
+    while True:
+        try:
+             # Collect information about the server and system
+            server_info = {
+                'status': 'up',
+                'timestamp': time.strftime("%Y-%m-%d %H:%M:%S"),
+                # Add more system/server information as needed
+            }
+
+            # Replace 'your-cloud-endpoint' with the actual endpoint to send data
+            try:
+                # Send information to the cloud
+                response = requests.post(cloud_endpoint, device_id, json=server_info)
+                response.raise_for_status()  # Raise an error for bad responses
+                logger.info("Health information sent to the cloud. Response: {response.text}")
+
+            except Exception as e:
+                logger.error(f"Error sending health information: {e}")
+
+            try:
+            
+                # Upload information to S3
+                s3_client.put_object(
+                    Bucket=s3_bucket_name,
+                    Key=s3_object_key,
+                    Body=json.dumps(server_info),
+                    ContentType='application/json'
+                )
+
+                logger.info("Health information uploaded to S3 successfully")
+
+            except NoCredentialsError:
+                logger.error("AWS credentials not available. Unable to upload data to S3.")
+            except Exception as e:
+                 logger.error("Error uploading health information to S3: {e}")
+
+
+            # Sleep for 10 minutes
+            time.sleep(600)
+
+        except Exception as e:
+            import traceback
+            traceback.print_exc()
+            logger.error(f"An error occurred: {e}")
 
 
 # Connects to RabbitMQ, declares exchanges and queues, and consumes messages.
-async def receive_messages(queue_name: str, error_queue_name: str, s3_client) -> None:
+async def receive_messages_thread(queue_name: str, error_queue_name: str, s3_client, s3_bucket_name) -> None:
     """
     Connects to RabbitMQ, declares exchanges and queues, and consumes messages.
 
@@ -84,6 +275,7 @@ async def receive_messages(queue_name: str, error_queue_name: str, s3_client) ->
         queue_name (str): The name of the queue for normal messages.
         error_queue_name (str): The name of the queue for error messages.
         s3_client (boto3.client): An instance of the S3 client.
+        s3_bucket_name (str): The name of the S3 bucket to upload health information to.
     """
     # Connect to RabbitMQ and open a channel
     try:
@@ -113,7 +305,7 @@ async def receive_messages(queue_name: str, error_queue_name: str, s3_client) ->
             message (IncomingMessage): The incoming message.
         """
         # Process the message
-        await process_message(message, s3_client)
+        await process_message(message, s3_client, s3_bucket_name)
 
     # Start consuming messages from the queue
     global connection_status
@@ -136,13 +328,14 @@ async def receive_messages(queue_name: str, error_queue_name: str, s3_client) ->
 
 
 # Sending using the TCP protocol
-async def process_message(message: IncomingMessage, s3_client) -> None:
+async def process_message(message: IncomingMessage, s3_client, s3_bucket_name) -> None:
     """
     Processes an incoming message by sending it using the TCP protocol.
 
     Args:
         message (IncomingMessage): The incoming message.
         s3_client (boto3.client): An instance of the S3 client.
+        s3_bucket_name (str): The name of the S3 bucket to upload health information to.
     """
     # Get the body and headers from the message
     message_body = message.body
@@ -196,13 +389,14 @@ async def process_message(message: IncomingMessage, s3_client) -> None:
 
 
 # Sending using the UDP protocol
-async def process_udp_message(message: IncomingMessage, s3_client) -> None:
+async def process_udp_message(message: IncomingMessage, s3_client, s3_bucket_name) -> None:
     """
     Processes an incoming message by sending it using the UDP protocol.
 
     Args:
         message (IncomingMessage): The incoming message.
         s3_client (boto3.client): An instance of the S3 client.
+        s3_bucket_name (str): The name of the S3 bucket to upload health information to.
     """
     # Get the body and headers from the message
     message_body = message.body
@@ -256,79 +450,33 @@ async def process_udp_message(message: IncomingMessage, s3_client) -> None:
     await message.ack()
 
 
-# Health check route
-@app.route('/health', methods=['GET'])
-def health_check():
+# Monitor and restart threads if needed.
+def monitor_threads(threads, start_event, queue):
     """
-    Health check route to determine if the server is active.
+    Monitor and restart threads if needed.
+
+    Args:
+        threads (list): List of threads to monitor.
+        start_event (multiprocessing.Event): Event to wait for threads to be started.
+        queue (multiprocessing.Queue): Queue to wait for threads to be started.
     """
-    if connection_status:
-        return jsonify({'status': 'ok', 'device ID' : DEVICE_ID}), 200
-    else:
-        return jsonify({'status': 'error', 'message': 'Connection error',  'device ID' : DEVICE_ID}), 500
-
-
-# Function to send a periodic message to the cloud about the server's health.
-def send_periodic_message(s3_client):
-    """
-    Function to send a periodic message to the cloud about the server's health.
-
-    This function runs in a background thread and sends a message every 10 minutes.
-
-     Args:
-        s3_client (boto3.client): An instance of the S3 client.
-    """
-    while True:
-        try:
-             # Collect information about the server and system
-            server_info = {
-                'status': 'up',
-                'timestamp': time.strftime("%Y-%m-%d %H:%M:%S"),
-                # Add more system/server information as needed
-            }
-
-            # Replace 'your-cloud-endpoint' with the actual endpoint to send data
-            cloud_endpoint = CLOUD_ENDPOINT
-            device_id = DEVICE_ID
-            try:
-                # Send information to the cloud
-                response = requests.post(cloud_endpoint, device_id, json=server_info)
-                response.raise_for_status()  # Raise an error for bad responses
-                logger.info("Health information sent to the cloud. Response: {response.text}")
-
-            except Exception as e:
-                logger.error(f"Error sending health information: {e}")
-
-            try:
-            
-                # Upload information to S3
-                s3_client.put_object(
-                    Bucket=s3_bucket_name,
-                    Key=s3_object_key,
-                    Body=json.dumps(server_info),
-                    ContentType='application/json'
-                )
-
-                logger.info("Health information uploaded to S3 successfully")
-
-            except NoCredentialsError:
-                logger.error("AWS credentials not available. Unable to upload data to S3.")
-            except Exception as e:
-                 logger.error("Error uploading health information to S3: {e}")
-
-
-            # Sleep for 10 minutes
-            time.sleep(600)
-
-        except Exception as e:
-            import traceback
-            traceback.print_exc()
-            logger.error(f"An error occurred: {e}")
-
-
-# Set up a handler for thread exceptions
-def thread_exception_handler(args):
-    logger.info("Exception in thread: {args.exception}")
+    queue.get()  # Wait for the signal that threads have been started
+    start_event.wait()  # Wait for threads to be started
+    try:
+        while True:
+            for thread in threads:
+                if not thread.is_alive():
+                    logger.warning(f"Thread {thread.name} is not running. Restarting...")
+                    try:
+                        new_thread = threading.Thread(target=thread._target, args=thread._args, daemon=True, name=thread.name)
+                        new_thread.start()
+                        threads[threads.index(thread)] = new_thread
+                        logger.info(f"Thread {thread.name} restarted successfully.")
+                    except Exception as e:
+                        logger.error(f"Error restarting thread {thread.name}: {e}")
+            time.sleep(5)
+    except Exception as e:
+        logger.error(f"Error monitoring threads: {e}")
 
 
 # Route to run the Docker container
@@ -426,19 +574,17 @@ def check_and_launch_cpp_program():
 
 
 # Send results to a cloud endpoint.
-def send_results_to_cloud(results, s3_client):
+def send_results_to_cloud(results, s3_client, cloud_endpoint):
     """
     Send results to a cloud endpoint and upload results to AWS S3.
 
     Args:
         results (dict): Results to be sent to the cloud.
         s3_client (boto3.client): An instance of the S3 client.
-
+        cloud_endpoint: cloud endpoint to send the results
     Raises:
         requests.RequestException: If a request to the cloud fails.
     """
-    # Assuming you have a cloud endpoint to send the results
-    cloud_endpoint = 'http://your-cloud-endpoint'
     try:
         # Send a POST request with the results to the cloud endpoint
         response = requests.post(cloud_endpoint, json=results)
@@ -464,58 +610,157 @@ def send_results_to_cloud(results, s3_client):
         # Handle the error as needed
 
 
-# Entry point of the application.
-async def main():
+# Start threads from the provided list.
+def start_threads(threads, start_event, queue):
     """
-    Entry point of the application.
+    Start threads from the provided list.
+
+    Args:
+        threads (list): List of threads to start.
+        start_event (multiprocessing.Event): Event to signal when threads have been started.
+        queue (multiprocessing.Queue): Queue to wait for threads to be started.
     """
     try:
+        for thread in threads:
+            thread.start()
+            logger.info(f"Thread {thread.name} is running!")
+        queue.put("Threads started")  # Signal that threads have been started
+        start_event.set()  # Signal that threads have been started
+    except Exception as e:
+        logger.error(f"Error starting threads: {e}")
 
-        logger.info("Server started in port 5000")
 
-        # Updating the Internet connection status
-        await update_connection_status()
+# Function to stop threads
+def stop_threads(threads):
+    """
+    Stop threads gracefully.
 
-        # # Create an S3 client using the function
-        s3_client = await create_s3_client(AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_REGION)
+    Args:
+        threads (list): List of threads to stop.
+    """
+    global stop_threads_flag
+    stop_threads_flag = True
 
-        # Start the background thread for sending periodic messages
-        periodic_thread = threading.Thread(target=send_periodic_message, args=(s3_client,))
-        periodic_thread.daemon = True
-        periodic_thread.start()
+    try:
+        # Wait for each thread to finish
+        for thread in threads:
+            thread.join()
+            logger.info(f"Thread {thread.name} has stopped.")
+    except Exception as e:
+        logger.error(f"Error stopping threads: {e}")
+
+
+# Main function to run the program.
+def main():
+    """
+    Main function to run the program.
+    """
+    # Declare the variable here
+    start_process = None
+    monitor_process = None
+    receive_messages_thread = None  
+
+    try:
+
+        # Read the configuration
+        config = read_config()
+
+        # Access configuration values
+        aws_access_key_id = config.get('Credentials', 'AWS_ACCESS_KEY_ID')
+        aws_secret_access_key = config.get('Credentials', 'AWS_SECRET_ACCESS_KEY')
+        region_name = config.get('Credentials', 'AWS_REGION')
+        s3_bucket_name = config.get('Credentials','S3_BUCKET_NAME')
+        device_id = config.get('Credentials','DEVICE_ID')
+        cloud_endpoint = config.get('Credentials','CLOUD_ENDPOINT')
+        rabbitmq_host = config.get('Credentials','RABBITMQ_HOST')
+        rabbitmq_port = config.get('Credentials','RABBITMQ_PORT')
+        rabbitmq_username = config.get('Credentials','RABBITMQ_USERNAME')
+        rabbitmq_password = config.get('Credentials','RABBITMQ_PASSWORD')
+
+    except Exception as e:
+        logger.error(f"Failed to access values from the configuration: {e}")
+        # Handle the error as needed, e.g., exit the script or use default values
+
+    try:
 
         # Check and start the Docker container
         success, message = check_and_start_docker_container()
-        logger.info("Success: {success}, Message: {message}")()
+        logger.info(f"Success: {success}, Message: {message}")
 
         # Check and launch the C++ program
         success, message = check_and_launch_cpp_program()
-        logger.info("Success: {success}, Message: {message}")
+        logger.info(f"Success: {success}, Message: {message}")
         
+        # List of threads
+        threads = []
+
+         # Add thread for checking internet connection
+        internet_check_thread = threading.Thread(target=update_connection_status_thread, daemon=True, name="Internet-Check")
+        threads.append(internet_check_thread)
+
+        # Add Flask thread to the list
+        flask_thread = threading.Thread(target=start_flask_app, daemon=True, name="flask-thread")
+        threads.append(flask_thread)
+
+        # Add thread for creating S3 connection
+        s3_connection_thread = threading.Thread(target=create_s3_connection_thread, daemon=True, args=("your_access_key", "your_secret_key", "your_region"), name="s3-connection-thread")
+        threads.append(s3_connection_thread)
+
+        # Add thread forfor sending periodic messages
+        periodic_thread = threading.Thread(target=send_periodic_message, daemon=True, args=(s3_client, cloud_endpoint, device_id, s3_bucket_name), name="periodic_thread")
+        threads.append(periodic_thread)
+
+        # asyncio.create_task(update_connection_status_thread())
+
+         # Add thread for receive_messages
+        receive_messages_thread = threading.Thread(
+            target=receive_messages_thread,
+            args=("images", "errors", s3_client, s3_bucket_name),
+            daemon=True,
+            name="receive-messages-thread"
+        )
+        threads.append(receive_messages_thread)
+
+        # Create an event to signal when threads have been started
+        start_event = multiprocessing.Event()
+
+         # Create a queue to signal when threads have been started
+        queue = multiprocessing.Queue()
+
+        # Create a process to start threads
+        start_process = multiprocessing.Process(target=start_threads, args=(threads, start_event, queue))
+        start_process.start()
+
+        # Create a process to monitor and restart threads
+        monitor_process = multiprocessing.Process(target=monitor_threads, args=(threads, start_event, queue))
+        monitor_process.start()
+
         # Assuming you want to send the results to the cloud
         results = {'docker_container_status': 'success', 'cpp_program_status': 'success'}
-        send_results_to_cloud(results, s3_client)
+        send_results_to_cloud(results, s3_client, cloud_endpoint)
 
-        # Sending information about the server to the cloud
-        send_periodic_message(s3_client)
 
-        asyncio.create_task(update_connection_status())
-        await receive_messages("images", "errors", s3_client)
+         # Infinite loop to keep the script running
+        while True:
+            logger.info("Main process working...")
+            time.sleep(60)
+
 
     except KeyboardInterrupt:
         logger.info("Script interrupted. Performing cleanup...")
+        # Stop the threads when interrupted
+        stop_threads(threads)
         # Add any cleanup or termination actions here
     finally:
+        # Cleanup: Terminate processes
+        if start_process:
+            start_process.terminate()
+        if monitor_process:
+            monitor_process.terminate()
         logger.info("Script exiting.")
 
 
-# Use the if __name__ == "__main__" block to run the asyncio event loop
+# Use the if __name__ == "__main__" block to run the script
 if __name__ == "__main__":
-    try:
-        # Use asyncio.run(main()) to run the main function
-        asyncio.run(main())
-    except KeyboardInterrupt:
-        # Handle KeyboardInterrupt separately if needed
-        logger.info("Script interrupted. Performing cleanup...")
-    finally:
-        logger.info("Script exiting.")
+    main()
+

@@ -38,6 +38,43 @@ s3_client = None
 # Your s3 object key
 s3_object_key = 'server_health_info.json'  # You can adjust the object key as needed
 
+# Sends a POST request to a cloud endpoint with the computer's IP address.
+def send_IP_to_cloud(action):
+    """
+    Sends a POST request to a cloud endpoint with the computer's IP address.
+
+    Args:
+        action (str): The action to be included in the request.
+
+    Returns:
+        str: A message indicating the status of the request.
+
+    Raises:
+        requests.exceptions.RequestException: If there is an issue with the HTTP request to the cloud.
+    """
+    # Get the local IP address of the Jetson
+    local_ip_address = socket.gethostbyname(socket.gethostname())
+
+    # Replace 'cloud-endpoint' with the actual endpoint you want to send the request to
+    cloud_endpoint = 'https://your-cloud-endpoint'
+
+    # Prepare the data to send in the POST request
+    data = {
+        'action': action,
+        'ip_address': local_ip_address
+        # Add more data as needed
+    }
+
+    try:
+        # Send the POST request to the cloud endpoint
+        response = requests.post(cloud_endpoint, json=data)
+        response.raise_for_status()  # Raise an error for bad responses
+
+        return f"Request sent to the cloud. Response: {response.text}"
+
+    except requests.exceptions.RequestException as req_err:
+        return f"Error sending request to the cloud: {req_err}"
+
 
 # Read configuration values from a configuration file.
 def read_config(file_path='config.conf'):

@@ -44,13 +44,13 @@ def check_connection():
     """
     try:
         # Connect to a remote server to test the connection
-        socket.create_connection(("www.google.com", 80))
+        socket.create_connection(("www.google.com", 80), timeout=5)
         logger.info("Internet is connected.")
         return True
-    except OSError:
-        logger.warning("Internet is not connected.")
+    except (socket.error, socket.timeout) as e:
+        logger.warning(f"Internet is not connected. Error: {e}")
         return False
-
+    
 
 ########### thread2 ###########
 

@@ -76,26 +76,6 @@ def send_IP_to_cloud(action):
         return f"Error sending request to the cloud: {req_err}"
 
 
-# Handles incoming POST requests to the '/control' endpoint.
-@app.route('/control', methods=['POST'])
-def control():
-    """
-    Handles incoming POST requests to the '/control' endpoint.
-
-    Returns:
-        flask.Response: A JSON response indicating the status of the request.
-    """
-    data = request.get_json()
-    action = data.get('action')
-
-    if action:
-        result = send_IP_to_cloud(action)
-        return jsonify({'result': result})
-    else:
-        return jsonify({'error': 'Invalid request'})
-
-
-
 # Read configuration values from a configuration file.
 def read_config(file_path='config.conf'):
     """
@@ -114,6 +94,25 @@ def read_config(file_path='config.conf'):
     config.read(file_path)
    
     return config
+
+
+# Handles incoming POST requests to the '/control' endpoint.
+@app.route('/control', methods=['POST'])
+def control():
+    """
+    Handles incoming POST requests to the '/control' endpoint.
+
+    Returns:
+        flask.Response: A JSON response indicating the status of the request.
+    """
+    data = request.get_json()
+    action = data.get('action')
+
+    if action:
+        result = send_IP_to_cloud(action)
+        return jsonify({'result': result})
+    else:
+        return jsonify({'error': 'Invalid request'})
 
 
 # Endpoint to get detailed system information
@@ -252,11 +251,6 @@ def main():
     monitor_process = None
     receive_messages_thread = None  
 
-    # Send IP address to cloud
-    data = request.get_json()
-    action = data.get('action')
-    result = send_IP_to_cloud(action)
-    logger.info(result)
     try:
 
         # Read the configuration

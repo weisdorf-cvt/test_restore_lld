@@ -56,6 +56,9 @@ def send_IP_to_cloud(action, url):
     # Get the local IP address of the Jetson
     local_ip_address = socket.gethostbyname(socket.gethostname())
 
+    endpoint = "/receive_ip"
+    url += endpoint
+
     # Prepare the data to send in the POST request
     data = {
         'action': action,
@@ -65,7 +68,7 @@ def send_IP_to_cloud(action, url):
 
     try:
         # Send the POST request to the specified endpoint
-        response = requests.post(url + "/receive_ip", json=data)
+        response = requests.post(url, json=data)
         response.raise_for_status()  # Raise an error for bad responses
 
         return f"Request sent to {url}. Response: {response.text}"
@@ -199,7 +202,9 @@ def send_results_to_cloud(results, s3_client, cloud_endpoint):
     """
     try:
         # Send a POST request with the results to the cloud endpoint
-        response = requests.post(cloud_endpoint + '/receive_results', json=results)
+        endpoint = '/receive_results'
+        url = cloud_endpoint + endpoint
+        response = requests.post(url , json=results)
         response.raise_for_status()
         logger.info("Results sent to the cloud successfully.")
 
@@ -260,6 +265,7 @@ def main():
         s3_bucket_name = config.get('Credentials','S3_BUCKET_NAME')
         device_id = config.get('Credentials','DEVICE_ID')
         cloud_endpoint = config.get('Credentials','CLOUD_ENDPOINT')
+        logger.info(cloud_endpoint)
         rabbitmq_host = config.get('Credentials','RABBITMQ_HOST')
         rabbitmq_port = config.get('Credentials','RABBITMQ_PORT')
         rabbitmq_username = config.get('Credentials','RABBITMQ_USERNAME')

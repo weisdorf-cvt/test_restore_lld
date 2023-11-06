@@ -93,7 +93,7 @@ def start_flask_app_thread(app):
         logger.error(f"Failed to start Flask app: {e}")
         return False
     
-    
+
 ########### thread3 ###########
 
 # Creates and returns an S3 client.
@@ -290,7 +290,7 @@ def process_message(message: IncomingMessage, s3_client, s3_bucket_name, cloud_e
 
                 # Send the POST request with both message data and headers
                 response = requests.post(
-                    cloud_endpoint + '/upload',
+                    cloud_endpoint + '/receive_message',
                     json=message_body,
                     headers={**custom_headers, **message_headers}
                 )

@@ -167,7 +167,11 @@ def send_periodic_message_thread(s3_client, cloud_endpoint, device_id, s3_bucket
             # Replace 'your-cloud-endpoint' with the actual endpoint to send data
             try:
                 # Send information to the cloud
-                response = requests.post(cloud_endpoint, device_id, json=server_info)
+                endpoint = '/receive_health'
+                url = cloud_endpoint + endpoint
+                print("Sending request to:", url)  # Add this line
+
+                response = requests.post(url, json=server_info, headers={'Device-ID': device_id})
                 response.raise_for_status()  # Raise an error for bad responses
                 logger.info("Health information sent to the cloud. Response: {response.text}")
 
@@ -288,9 +292,12 @@ def process_message(message: IncomingMessage, s3_client, s3_bucket_name, cloud_e
                 # Create headers for the POST request
                 custom_headers = {'Content-Type': 'application/json'}
 
+                endpoint = '/receive_message'                 
+                url = cloud_endpoint + endpoint
+
                 # Send the POST request with both message data and headers
                 response = requests.post(
-                    cloud_endpoint + '/receive_message',
+                    url,
                     json=message_body,
                     headers={**custom_headers, **message_headers}
                 )

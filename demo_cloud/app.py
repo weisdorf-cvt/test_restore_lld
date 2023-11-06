@@ -1,0 +1,111 @@
+from flask import Flask, request, jsonify
+from flask_cors import CORS
+import logging
+
+# Configure logging
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+app = Flask(__name__)
+CORS(app)  # Enable CORS for all routes
+
+# Endpoint to receive messages
+@app.route('/receive_message', methods=['POST'])
+def receive_message():
+    """
+    Endpoint to receive messages.
+
+    Expects a JSON payload with message details.
+
+    Example payload:
+    {
+        "headers": {
+            "lat": "string",
+            "lon": "string",
+            "message_id": "string",
+            "sent": "false",
+            "sent_time": "string",
+            "type": "string"
+        },
+        "min_coordinates": {"x": 643, "y": 1320},
+        "max_coordinates": {"x": 54, "y": 30},
+        "body": "base64_encoded_image_or_text"
+    }
+
+    Returns:
+    JSON: Status of the operation.
+    """
+    try:
+        data = request.get_json()
+        # Process the received data
+        # You can validate and print the contents here
+        print("Received message:", data)
+        return jsonify({'status': 'success', 'message': 'Message received and processed successfully'})
+    except Exception as e:
+        print("Error processing message:", str(e))
+        return jsonify({'status': 'failure', 'message': 'Failed to process the message'}), 500
+
+# Endpoint to receive operation results
+@app.route('/receive_results', methods=['POST'])
+def receive_results():
+    """
+    Endpoint to receive operation results.
+
+    Expects a JSON payload with results details.
+
+    Example payload:
+    {
+        "docker_container_status": "success",
+        "cpp_program_status": "success"
+    }
+
+    Returns:
+    JSON: Status of the operation.
+    """
+    try:
+        data = request.get_json()
+        # Process the received data
+        docker_status = data.get('docker_container_status')
+        cpp_status = data.get('cpp_program_status')
+
+        if docker_status == 'success' and cpp_status == 'success':
+            print("All operations successful")
+            return jsonify({'status': 'success', 'message': 'All operations successful'})
+        else:
+            print("Some operations failed")
+            return jsonify({'status': 'failure', 'message': 'Some operations failed'}), 500
+    except Exception as e:
+        print("Error processing results:", str(e))
+        return jsonify({'status': 'failure', 'message': 'Failed to process the results'}), 500
+
+# Endpoint to receive device IP address
+@app.route('/receive_ip', methods=['POST'])
+def receive_ip():
+    """
+    Endpoint to receive device IP address.
+
+    Expects a JSON payload with the IP address.
+
+    Example payload:
+    {
+        "ip_address": "192.168.1.1"
+    }
+
+    Returns:
+    JSON: Status of the operation.
+    """
+    try:
+        ip_address = request.json.get('ip_address')
+        # Process the received IP address
+        print("Received IP address:", ip_address)
+        # You can add your validation logic here
+
+        return jsonify({'status': 'success', 'message': 'IP address received and processed successfully'})
+    except Exception as e:
+        print("Error processing IP address:", str(e))
+        return jsonify({'status': 'failure', 'message': 'Failed to process the IP address'}), 500
+
+if __name__ == '__main__':
+    port = 5001
+    app.run(port=port)
+    logger.info(f"Server started on port {port}")

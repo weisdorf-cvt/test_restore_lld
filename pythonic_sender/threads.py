@@ -10,6 +10,7 @@ import requests
 import boto3
 from botocore.exceptions import NoCredentialsError
 from aio_pika import connect_robust, ExchangeType, IncomingMessage, Message
+import psutil
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -54,7 +55,7 @@ def check_connection():
 
 ########### thread2 ###########
 
-#  Start the Flask app.
+# Start the Flask app.
 def start_flask_app_thread(app):
     """
     Start the Flask app.
@@ -66,6 +67,24 @@ def start_flask_app_thread(app):
         bool: True if the app starts successfully, False otherwise.
     """
     try:
+        # Check if any processes are listening on port 5000
+        port_in_use = any(conn.laddr.port == 5000 for conn in psutil.net_connections())
+
+        if port_in_use:
+            # Terminate processes listening on port 5000
+            for proc in psutil.process_iter(['pid', 'cmdline']):
+                try:
+                    if f'python {__file__}' in ' '.join(proc.info['cmdline']):
+                        # Exclude the current script's process
+                        continue
+                    for conn in proc.connections():
+                        if conn.laddr.port == 5000:
+                            print(f"Terminating process {proc.info['pid']} listening on port 5000")
+                            proc.terminate()
+                            proc.wait()
+                except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
+                    pass
+
         # Run the Flask app
         app.run(port=5000)
         logger.info("Server started on port 5000")
@@ -73,8 +92,8 @@ def start_flask_app_thread(app):
     except Exception as e:
         logger.error(f"Failed to start Flask app: {e}")
         return False
-
-
+    
+    
 ########### thread3 ###########
 
 # Creates and returns an S3 client.

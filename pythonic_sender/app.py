@@ -38,25 +38,23 @@ s3_client = None
 # Your s3 object key
 s3_object_key = 'server_health_info.json'  # You can adjust the object key as needed
 
-# Sends a POST request to a cloud endpoint with the computer's IP address.
-def send_IP_to_cloud(action):
+# Sends a POST request to a specified endpoint with the computer's IP address.
+def send_IP_to_cloud(action, url):
     """
-    Sends a POST request to a cloud endpoint with the computer's IP address.
+    Sends a POST request to a specified endpoint with the computer's IP address.
 
     Args:
         action (str): The action to be included in the request.
+        url (str): The URL of the endpoint to send the request to.
 
     Returns:
         str: A message indicating the status of the request.
 
     Raises:
-        requests.exceptions.RequestException: If there is an issue with the HTTP request to the cloud.
+        requests.exceptions.RequestException: If there is an issue with the HTTP request.
     """
     # Get the local IP address of the Jetson
     local_ip_address = socket.gethostbyname(socket.gethostname())
-
-    # Replace 'cloud-endpoint' with the actual endpoint you want to send the request to
-    cloud_endpoint = 'https://your-cloud-endpoint'
 
     # Prepare the data to send in the POST request
     data = {
@@ -66,15 +64,14 @@ def send_IP_to_cloud(action):
     }
 
     try:
-        # Send the POST request to the cloud endpoint
-        response = requests.post(cloud_endpoint, json=data)
+        # Send the POST request to the specified endpoint
+        response = requests.post(url + "/receive_ip", json=data)
         response.raise_for_status()  # Raise an error for bad responses
 
-        return f"Request sent to the cloud. Response: {response.text}"
+        return f"Request sent to {url}. Response: {response.text}"
 
     except requests.exceptions.RequestException as req_err:
-        return f"Error sending request to the cloud: {req_err}"
-
+        return f"Error sending request to {url}: {req_err}"
 
 # Read configuration values from a configuration file.
 def read_config(file_path='config.conf'):
@@ -202,7 +199,7 @@ def send_results_to_cloud(results, s3_client, cloud_endpoint):
     """
     try:
         # Send a POST request with the results to the cloud endpoint
-        response = requests.post(cloud_endpoint, json=results)
+        response = requests.post(cloud_endpoint + '/receive_results', json=results)
         response.raise_for_status()
         logger.info("Results sent to the cloud successfully.")
 
@@ -273,6 +270,12 @@ def main():
         # Handle the error as needed, e.g., exit the script or use default values
 
     try:
+
+        # Sends a POST request to a cloud endpoint with the computer's IP address.
+        action_to_send = "some_action"
+
+        result_message = send_IP_to_cloud(action_to_send, cloud_endpoint)
+        logger.info(result_message)
 
         # Check and start the Docker container
         success, message = check_and_start_docker_container()

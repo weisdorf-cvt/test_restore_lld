@@ -105,6 +105,34 @@ def receive_ip():
         print("Error processing IP address:", str(e))
         return jsonify({'status': 'failure', 'message': 'Failed to process the IP address'}), 500
 
+# Define the new endpoint to receive periodic health messages
+@app.route('/receive_health', methods=['POST'])
+def receive_health():
+    """
+    Endpoint to receive periodic health messages.
+
+    Expects a JSON payload with health details.
+
+    Example payload:
+    {
+        "status": "up",
+        "timestamp": "2023-11-07 15:30:00",
+        // Add more system/server information as needed
+    }
+
+    Returns:
+    JSON: Status of the operation.
+    """
+    try:
+        data = request.get_json()
+        # Process the received health data
+        # You can validate and print the contents here
+        print("Received health information:", data)
+        return jsonify({'status': 'success', 'message': 'Health information received and processed successfully'})
+    except Exception as e:
+        print("Error processing health information:", str(e))
+        return jsonify({'status': 'failure', 'message': 'Failed to process the health information'}), 500
+
 if __name__ == '__main__':
     port = 5001
     app.run(port=port)

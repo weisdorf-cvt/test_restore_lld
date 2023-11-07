@@ -18,7 +18,6 @@ from botocore.exceptions import NoCredentialsError
 
 # Import the functions from the files
 from processes import monitor_threads, start_threads, stop_threads, listen_to_s3_events
-from cpp_functions import check_and_launch_cpp_program
 from docker_functions import check_and_start_docker_container
 from threads import update_connection_status_thread, start_flask_app_thread, create_s3_connection_thread, send_periodic_message_thread, receive_messages, check_and_launch_cpp_program_thread
 
@@ -184,7 +183,7 @@ def run_cpp_output():
     """
     # Run the C++ output file
     # subprocess.Popen(['../build/main', 'decklink', '0'])
-    check_and_launch_cpp_program()
+    check_and_launch_cpp_program_thread()
     return jsonify({'message': 'C++ output file launched'}), 200
 
 
@@ -289,10 +288,6 @@ def main():
 
         # Check and start the Docker container
         success, message = check_and_start_docker_container()
-        logger.info(f"Success: {success}, Message: {message}")
-
-        # Check and launch the C++ program
-        success, message = check_and_launch_cpp_program()
         logger.info(f"Success: {success}, Message: {message}")
         
         # List of threads

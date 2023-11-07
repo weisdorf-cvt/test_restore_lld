@@ -77,7 +77,7 @@ def send_IP_to_cloud(action, url):
         return f"Error sending request to {url}: {req_err}"
 
 # Read configuration values from a configuration file.
-def read_config(file_path='config.conf'):
+def read_config(file_path):
     """
     Read configuration values from a configuration file.
 
@@ -89,10 +89,10 @@ def read_config(file_path='config.conf'):
     """
     config = configparser.ConfigParser()
     config.read(file_path)
-    
-    config = configparser.ConfigParser()
-    config.read(file_path)
-   
+
+    # Print available sections for debugging
+    print("Available Sections:", config.sections())
+
     return config
 
 
@@ -256,7 +256,7 @@ def main():
     try:
 
         # Read the configuration
-        config = read_config()
+        config = read_config("~/Projects/Dodrio-local-server/pythonic_sender/config.conf")
 
         # Access configuration values
         aws_access_key_id = config.get('Credentials', 'AWS_ACCESS_KEY_ID')

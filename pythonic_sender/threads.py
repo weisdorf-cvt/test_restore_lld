@@ -11,6 +11,7 @@ import boto3
 from botocore.exceptions import NoCredentialsError
 from aio_pika import connect_robust, ExchangeType, IncomingMessage, Message
 import psutil
+from cpp_functions import check_and_launch_cpp_program
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -207,7 +208,31 @@ def send_periodic_message_thread(s3_client, cloud_endpoint, device_id, s3_bucket
 
 ########### thread5 ###########
 
+def check_and_launch_cpp_program_thread():
+    """
+    Function to check and launch the C++ program in a separate thread.
 
+    This function encapsulates the call to the check_and_launch_cpp_program function,
+    logging the success status and associated message.
+
+    Returns:
+    None
+    """
+    try:
+        # Call the check_and_launch_cpp_program function
+        success, message = check_and_launch_cpp_program()
+
+        # Log the result
+        logger.info(f"Success: {success}, Message: {message}")
+
+    except Exception as e:
+        # Log any exceptions that might occur during execution
+        logger.error(f"An error occurred: {e}")
+
+
+########### thread6 ###########
+
+# Connects to RabbitMQ, declares exchanges and queues, and consumes messages.
 def receive_messages(queue_name: str, error_queue_name: str, s3_client, s3_bucket_name, cloud_endpoint) -> None:
     """
     Connects to RabbitMQ, declares exchanges and queues, and consumes messages.

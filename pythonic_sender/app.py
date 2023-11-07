@@ -20,7 +20,7 @@ from botocore.exceptions import NoCredentialsError
 from processes import monitor_threads, start_threads, stop_threads, listen_to_s3_events
 from cpp_functions import check_and_launch_cpp_program
 from docker_functions import check_and_start_docker_container
-from threads import update_connection_status_thread, start_flask_app_thread, create_s3_connection_thread, send_periodic_message_thread, receive_messages
+from threads import update_connection_status_thread, start_flask_app_thread, create_s3_connection_thread, send_periodic_message_thread, receive_messages, check_and_launch_cpp_program_thread
 
 # Global flag to indicate threads should stop
 stop_threads_flag = False
@@ -314,7 +314,11 @@ def main():
         periodic_thread = threading.Thread(target=send_periodic_message_thread, daemon=True, args=(s3_client, cloud_endpoint, device_id, s3_bucket_name, s3_object_key), name="periodic_thread")
         threads.append(periodic_thread)
 
-         # Add thread for receive_messages
+        # Add thread for checking and launching the C++ program
+        cpp_program_thread = threading.Thread(target=check_and_launch_cpp_program_thread, daemon=True, name="Cpp-Program-Thread")
+        threads.append(cpp_program_thread)
+
+        # Add thread for receive_messages
         receive_messages_thread = threading.Thread(target=receive_messages, args=("images", "errors", s3_client, s3_bucket_name, cloud_endpoint), daemon=True, name="receive-messages-thread")
         threads.append(receive_messages_thread)
 

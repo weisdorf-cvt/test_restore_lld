@@ -337,7 +337,7 @@ def main():
 
         # Assuming you want to send the results to the cloud
         results = {'docker_container_status': 'success', 'cpp_program_status': 'success'}
-        send_results_to_cloud(results, s3_client, cloud_endpoint)
+        # send_results_to_cloud(results, s3_client, cloud_endpoint)
 
 
          # Infinite loop to keep the script running

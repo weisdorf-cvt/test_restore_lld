@@ -49,7 +49,7 @@ def start_threads(threads, start_event, queue):
     try:
         for thread in threads:
             thread.start()
-            logger.info(f"Thread {thread.name} is running!")
+            logger.info(f"Thread {thread.name} is running!\n")
         queue.put("Threads started")  # Signal that threads have been started
         start_event.set()  # Signal that threads have been started
     except Exception as e:

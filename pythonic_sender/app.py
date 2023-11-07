@@ -255,8 +255,12 @@ def main():
 
     try:
 
+        config_path = "~/Projects/Dodrio-local-server/Dodrio-local-server/pythonic_sender/config.conf"
+        expanded_path = os.path.abspath(os.path.expanduser(config_path))
+        print("Absolute path to config file:", expanded_path)
+
         # Read the configuration
-        config = read_config("~/Projects/Dodrio-local-server/pythonic_sender/config.conf")
+        config = read_config(expanded_path)
 
         # Access configuration values
         aws_access_key_id = config.get('Credentials', 'AWS_ACCESS_KEY_ID')

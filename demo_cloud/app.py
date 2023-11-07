@@ -1,6 +1,8 @@
 from flask import Flask, request, jsonify
 from flask_cors import CORS
 import logging
+import os
+import signal
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -133,7 +135,45 @@ def receive_health():
         print("Error processing health information:", str(e))
         return jsonify({'status': 'failure', 'message': 'Failed to process the health information'}), 500
 
+# Check if the specified port is already in use.
+def is_port_in_use(port):
+    """
+    Check if the specified port is already in use.
+
+    Parameters:
+        - port (int): The port number to check.
+
+    Returns:
+        bool: True if the port is in use, False otherwise.
+    """
+    try:
+        os.system(f"lsof -i:{port}")
+        return True
+    except:
+        return False
+
+# Kill the process using the specified port.
+def kill_process_using_port(port):
+    """
+    Kill the process using the specified port.
+
+    Parameters:
+        - port (int): The port number of the process to be killed.
+    """
+    try:
+        os.system(f"fuser -k {port}/tcp")
+        print(f"Killed process using port {port}")
+    except:
+        print(f"Failed to kill process using port {port}")
+
 if __name__ == '__main__':
     port = 5001
+
+    # Check if the port is in use
+    if is_port_in_use(port):
+        # Kill the process using the port
+        kill_process_using_port(port)
+
+    # Start the Flask app
     app.run(port=port)
     logger.info(f"Server started on port {port}")

@@ -27,7 +27,7 @@ def check_and_start_docker_container():
                 return True, "Docker container started successfully."
             else:
                 # If it does not exist, run the Docker container
-                subprocess.run(['sudo', 'docker', 'run', '-d', '--name', 'dodrio-rabbit', '--ip', '0.0.0.0', '-p' , '15672:15672', '-p', '5672:5672', 'a389a296ebd2'])
+                subprocess.run(['sudo', 'docker', 'run', '-d', '--name', 'dodrio-rabbit', '--ip', '0.0.0.0', '-p' , '15672:15672', '-p', '5672:5672', '6428099e8157'])
                 logger.info("Docker container created and started successfully.")
                 return True, "Docker container created and started successfully."
         else:

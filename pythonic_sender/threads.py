@@ -16,6 +16,9 @@ from cpp_functions import check_and_launch_cpp_program
 import traceback
 from concurrent_log_handler import ConcurrentRotatingFileHandler
 import asyncio
+import base64
+import gzip
+import chardet
 
 # Configure logging
 log_file = './log_file.log'
@@ -242,6 +245,34 @@ def check_and_launch_cpp_program_thread():
 
 ########### thread6 ###########
 
+# Run an asynchronous function in a dedicated event loop.
+def run_async_function(async_function, *args):
+    """
+    Run an asynchronous function in a dedicated event loop.
+
+    Parameters:
+        async_function (callable): The asynchronous function to run.
+        *args: Arguments to pass to the asynchronous function.
+
+    Note:
+        This function creates a new asyncio event loop, sets it as the current loop,
+        runs the provided asynchronous function, and then closes the event loop.
+
+    Example:
+        To run an asynchronous function 'async_function' with arguments 'arg1' and 'arg2':
+        >>> run_async_function(async_function, arg1, arg2)
+
+    Warning:
+        Mixing asyncio and threading introduces complexity. Ensure proper error handling
+        in the asynchronous function, and be aware of potential issues related to thread safety
+        and the Global Interpreter Lock (GIL) in CPython.
+    """
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
+    try:
+        loop.run_until_complete(async_function(*args))
+    finally:
+        loop.close()
 
 # Function to receive messages from RabbitMQ
 async def receive_messages(queue_name: str, error_queue_name: str, s3_client, s3_bucket_name, cloud_endpoint) -> None:
@@ -309,9 +340,7 @@ async def receive_messages(queue_name: str, error_queue_name: str, s3_client, s3
     await channel.close()
     await connection.close()
 
-# ...
-
-# Function to process messages from RabbitMQ
+# Processes an incoming message by sending it using the TCP protocol.
 def process_message(message: IncomingMessage, s3_client, s3_bucket_name, cloud_endpoint) -> None:
     """
     Processes an incoming message by sending it using the TCP protocol.
@@ -330,6 +359,21 @@ def process_message(message: IncomingMessage, s3_client, s3_bucket_name, cloud_e
         try:
             logger.info("Processing message with headers: %s", message_headers)
 
+            # Check the encoding of the message body
+            encoding_result = chardet.detect(message_body)
+            encoding = encoding_result["encoding"]
+
+            if encoding:
+                if encoding != "utf-8":
+                    # Convert the message body to UTF-8
+                    message_body = message_body.decode(encoding).encode("utf-8")
+                else:
+                    logger.warning("Unable to detect encoding. Assuming UTF-8.")
+
+            # Decode the base64 byte data
+            decoded_message_body = base64.b64decode(message_body).decode("utf-8")
+            decompressed_message_body = gzip.decompress(base64.b64decode(message_body)).decode("utf-8")
+
             # Check if message_headers exist before using it
             if message_headers:
                 # Create headers for the POST request
@@ -341,7 +385,7 @@ def process_message(message: IncomingMessage, s3_client, s3_bucket_name, cloud_e
                 # Send the POST request with both message data and headers
                 response = requests.post(
                     url,
-                    json=message_body,
+                    json=decompressed_message_body,
                     headers={**custom_headers, **message_headers}
                 )
 
@@ -352,15 +396,15 @@ def process_message(message: IncomingMessage, s3_client, s3_bucket_name, cloud_e
                     logger.error("Error uploading data - HTTP Status Code: %s", response.status_code)
                     logger.error("Response content: %s", response.text)
 
-                # Use the S3 client to upload the data to an S3 bucket
-                s3_object_key = f'{message_headers["type"]}/{message_headers["lat"]}_{message_headers["lon"]}.json'
-                s3_client.upload_fileobj(
-                    BytesIO(json.dumps(message_body).encode('utf-8')),
-                    s3_bucket_name,
-                    s3_object_key
-                )
+                # # Use the S3 client to upload the data to an S3 bucket
+                # s3_object_key = f'{message_headers["type"]}/{message_headers["lat"]}_{message_headers["lon"]}.json'
+                # s3_client.upload_fileobj(
+                #     BytesIO(json.dumps(message_body).encode('utf-8')),
+                #     s3_bucket_name,
+                #     s3_object_key
+                # )
 
-                logger.info("Data uploaded to S3 successfully")
+                # logger.info("Data uploaded to S3 successfully")
 
         except NoCredentialsError:
             logger.error("AWS credentials not available. Unable to upload data to S3.")
@@ -380,7 +424,6 @@ def process_message(message: IncomingMessage, s3_client, s3_bucket_name, cloud_e
 
     # Acknowledge the message
     message.ack()
-
 
 # Sending using the UDP protocol
 def process_udp_message(message: IncomingMessage, s3_client, s3_bucket_name, cloud_endpoint) -> None:
@@ -445,4 +488,5 @@ def process_udp_message(message: IncomingMessage, s3_client, s3_bucket_name, clo
 
     # Acknowledge the message
     message.ack()
+
 

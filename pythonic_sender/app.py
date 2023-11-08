@@ -22,7 +22,7 @@ from requests.exceptions import RequestException, ConnectionError
 # Import the functions from the files
 from processes import monitor_threads, start_threads, stop_threads, listen_to_s3_events
 from docker_functions import check_and_start_docker_container
-from threads import update_connection_status_thread, start_flask_app_thread, create_s3_connection_thread, send_periodic_message_thread, receive_messages, check_and_launch_cpp_program_thread
+from threads import update_connection_status_thread, start_flask_app_thread, create_s3_connection_thread, send_periodic_message_thread, receive_messages, check_and_launch_cpp_program_thread, run_async_function
 
 # Global flag to indicate threads should stop
 stop_threads_flag = False
@@ -124,7 +124,6 @@ def control():
         return jsonify({'result': result})
     else:
         return jsonify({'error': 'Invalid request'})
-
 
 # Endpoint to get detailed system information
 @app.route('/system-info', methods=['GET'])
@@ -323,10 +322,15 @@ def main():
 
         # Add thread for checking and launching the C++ program
         cpp_program_thread = threading.Thread(target=check_and_launch_cpp_program_thread, daemon=True, name="Cpp-Program-Thread")
-        # threads.append(cpp_program_thread)
+        threads.append(cpp_program_thread)
 
         # Add thread for receive_messages
-        receive_messages_thread = threading.Thread(target=receive_messages, args=("images", "errors", s3_client, s3_bucket_name, cloud_endpoint), daemon=True, name="receive-messages-thread")
+        receive_messages_thread = threading.Thread(
+            target=run_async_function,
+            args=(receive_messages, "images", "errors", s3_client, s3_bucket_name, cloud_endpoint),
+            daemon=True,
+            name="receive-messages-thread"
+        )        
         threads.append(receive_messages_thread)
 
         # Create an event to signal when threads have been started

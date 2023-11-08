@@ -31,10 +31,9 @@ def monitor_threads(threads, start_event, queue):
                         logger.info(f"Thread {thread.name} restarted successfully.")
                     except Exception as e:
                         logger.error(f"Error restarting thread {thread.name}: {e}")
-            time.sleep(5)
+            time.sleep(100)
     except Exception as e:
         logger.error(f"Error monitoring threads: {e}")
-
 
 # Start threads from the provided list.
 def start_threads(threads, start_event, queue):

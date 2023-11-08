@@ -8,14 +8,24 @@ import time
 from flask import Flask
 import requests
 import boto3
-from botocore.exceptions import NoCredentialsError
 from aio_pika import connect_robust, ExchangeType, IncomingMessage, Message
+from requests.exceptions import RequestException, ConnectionError
+from botocore.exceptions import NoCredentialsError
 import psutil
 from cpp_functions import check_and_launch_cpp_program
+import traceback
+from concurrent_log_handler import ConcurrentRotatingFileHandler
+
 
 # Configure logging
-logging.basicConfig(level=logging.INFO)
+log_file = './log_file.log'
+file_handler = ConcurrentRotatingFileHandler(log_file, 'a', maxBytes=5*1024*1024, backupCount=2)
+formatter = logging.Formatter('%(asctime)s - %(levelname)s - %(message)s')
+file_handler.setFormatter(formatter)
+
 logger = logging.getLogger(__name__)
+logger.addHandler(file_handler)
+logger.setLevel(logging.INFO)  # Set the desired logging level
 
 # Initialize app as a global variable
 app = Flask(__name__)
@@ -232,7 +242,8 @@ def check_and_launch_cpp_program_thread():
 
 ########### thread6 ###########
 
-# Connects to RabbitMQ, declares exchanges and queues, and consumes messages.
+
+# Function to receive messages from RabbitMQ
 def receive_messages(queue_name: str, error_queue_name: str, s3_client, s3_bucket_name, cloud_endpoint) -> None:
     """
     Connects to RabbitMQ, declares exchanges and queues, and consumes messages.
@@ -244,10 +255,13 @@ def receive_messages(queue_name: str, error_queue_name: str, s3_client, s3_bucke
         s3_bucket_name (str): The name of the S3 bucket to upload health information to.
         cloud_endpoint: cloud endpoint to send the messages.
     """
+    global connection_status
+
     # Connect to RabbitMQ and open a channel
     try:
         connection = connect_robust("amqp://guest:guest@localhost/")
         channel = connection.channel()
+        logger.info("connect to RabbitMQ")
     except ConnectionError:
         logger.error("Failed to connect to RabbitMQ")
         return
@@ -272,10 +286,12 @@ def receive_messages(queue_name: str, error_queue_name: str, s3_client, s3_bucke
             message (IncomingMessage): The incoming message.
         """
         # Process the message
-        process_message(message, s3_client, s3_bucket_name, cloud_endpoint)
+        try:
+            process_message(message, s3_client, s3_bucket_name, cloud_endpoint)
+        except Exception:
+            logger.error("Exception in process_message:\n%s", traceback.format_exc())
 
     # Start consuming messages from the queue
-    global connection_status
     connection_status = check_connection()
     if connection_status:
         error_queue.consume(message_callback)
@@ -293,7 +309,8 @@ def receive_messages(queue_name: str, error_queue_name: str, s3_client, s3_bucke
     channel.close()
     connection.close()
 
-# Sending using the TCP protocol
+
+# Function to process messages from RabbitMQ
 def process_message(message: IncomingMessage, s3_client, s3_bucket_name, cloud_endpoint) -> None:
     """
     Processes an incoming message by sending it using the TCP protocol.
@@ -317,7 +334,7 @@ def process_message(message: IncomingMessage, s3_client, s3_bucket_name, cloud_e
                 # Create headers for the POST request
                 custom_headers = {'Content-Type': 'application/json'}
 
-                endpoint = '/receive_message'                 
+                endpoint = '/receive_message'
                 url = cloud_endpoint + endpoint
 
                 # Send the POST request with both message data and headers
@@ -329,8 +346,10 @@ def process_message(message: IncomingMessage, s3_client, s3_bucket_name, cloud_e
 
                 if response.status_code == 200:
                     logger.info("Data uploaded successfully")
+                    logger.info("Response content: %s", response.text)
                 else:
                     logger.error("Error uploading data - HTTP Status Code: %s", response.status_code)
+                    logger.error("Response content: %s", response.text)
 
                 # Use the S3 client to upload the data to an S3 bucket
                 s3_object_key = f'{message_headers["type"]}/{message_headers["lat"]}_{message_headers["lon"]}.json'
@@ -345,8 +364,12 @@ def process_message(message: IncomingMessage, s3_client, s3_bucket_name, cloud_e
         except NoCredentialsError:
             logger.error("AWS credentials not available. Unable to upload data to S3.")
 
-        except Exception as e:
-            logger.error("Error uploading data: %s", e)
+        except ConnectionError as ce:
+            logger.error("Connection error while sending data: %s", ce)
+
+        except RequestException as re:
+            logger.error("Error uploading data: %s", re)
+
     else:
         logger.error("CONNECTION ERROR PUBLISHING TO ERROR QUEUE!")
         error_queue.bind(error_exchange)
@@ -356,6 +379,7 @@ def process_message(message: IncomingMessage, s3_client, s3_bucket_name, cloud_e
 
     # Acknowledge the message
     message.ack()
+
 
 # Sending using the UDP protocol
 def process_udp_message(message: IncomingMessage, s3_client, s3_bucket_name, cloud_endpoint) -> None:

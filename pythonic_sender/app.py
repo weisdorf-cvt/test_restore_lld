@@ -15,6 +15,9 @@ import os
 from flask import Flask, request, jsonify
 from aio_pika import connect_robust, ExchangeType, IncomingMessage, Message
 from botocore.exceptions import NoCredentialsError
+from concurrent_log_handler import ConcurrentRotatingFileHandler
+from botocore.exceptions import NoCredentialsError
+from requests.exceptions import RequestException, ConnectionError
 
 # Import the functions from the files
 from processes import monitor_threads, start_threads, stop_threads, listen_to_s3_events
@@ -25,11 +28,21 @@ from threads import update_connection_status_thread, start_flask_app_thread, cre
 stop_threads_flag = False
 
 # Configure logging
-logging.basicConfig(level=logging.INFO)
+log_file = './log_file.log'
+print(f"Log file path: {log_file}")  # Add this line for debugging
+file_handler = ConcurrentRotatingFileHandler(log_file, 'a', maxBytes=5*1024*1024, backupCount=2)
+formatter = logging.Formatter('%(asctime)s - %(levelname)s - %(message)s')
+file_handler.setFormatter(formatter)
+
 logger = logging.getLogger(__name__)
+logger.addHandler(file_handler)
+logger.setLevel(logging.INFO)  # Set the desired logging level
 
 # Initialize app as a global variable
 app = Flask(__name__)
+
+# Variable to track connection status
+connection_status = False
 
 # Global variable to store the `s3_client`
 s3_client = None
@@ -93,7 +106,6 @@ def read_config(file_path):
     print("Available Sections:", config.sections())
 
     return config
-
 
 # Handles incoming POST requests to the '/control' endpoint.
 @app.route('/control', methods=['POST'])
@@ -303,7 +315,7 @@ def main():
 
         # Add thread for creating S3 connection
         s3_connection_thread = threading.Thread(target=create_s3_connection_thread, daemon=True, args=("your_access_key", "your_secret_key", "your_region"), name="s3-connection-thread")
-        threads.append(s3_connection_thread)
+        # threads.append(s3_connection_thread)
 
         # Add thread forfor sending periodic messages
         periodic_thread = threading.Thread(target=send_periodic_message_thread, daemon=True, args=(s3_client, cloud_endpoint, device_id, s3_bucket_name, s3_object_key), name="periodic_thread")
@@ -311,7 +323,7 @@ def main():
 
         # Add thread for checking and launching the C++ program
         cpp_program_thread = threading.Thread(target=check_and_launch_cpp_program_thread, daemon=True, name="Cpp-Program-Thread")
-        threads.append(cpp_program_thread)
+        # threads.append(cpp_program_thread)
 
         # Add thread for receive_messages
         receive_messages_thread = threading.Thread(target=receive_messages, args=("images", "errors", s3_client, s3_bucket_name, cloud_endpoint), daemon=True, name="receive-messages-thread")
@@ -332,13 +344,12 @@ def main():
         monitor_process.start()
 
         # Start the process to listen to S3 events
-        listen_to_s3_events_process = multiprocessing.Process(target=listen_to_s3_events, args=(s3_client, threads, start_event, queue))
-        listen_to_s3_events_process.start()
+        # listen_to_s3_events_process = multiprocessing.Process(target=listen_to_s3_events, args=(s3_client, threads, start_event, queue))
+        # listen_to_s3_events_process.start()
 
         # Assuming you want to send the results to the cloud
-        results = {'docker_container_status': 'success', 'cpp_program_status': 'success'}
+        # results = {'docker_container_status': 'success', 'cpp_program_status': 'success'}
         # send_results_to_cloud(results, s3_client, cloud_endpoint)
-
 
          # Infinite loop to keep the script running
         while True:
@@ -362,5 +373,5 @@ def main():
 
 # Use the if __name__ == "__main__" block to run the script
 if __name__ == "__main__":
+    # asyncio.run(main())
     main()
-

@@ -15,7 +15,7 @@ import psutil
 from cpp_functions import check_and_launch_cpp_program
 import traceback
 from concurrent_log_handler import ConcurrentRotatingFileHandler
-
+import asyncio
 
 # Configure logging
 log_file = './log_file.log'
@@ -244,7 +244,7 @@ def check_and_launch_cpp_program_thread():
 
 
 # Function to receive messages from RabbitMQ
-def receive_messages(queue_name: str, error_queue_name: str, s3_client, s3_bucket_name, cloud_endpoint) -> None:
+async def receive_messages(queue_name: str, error_queue_name: str, s3_client, s3_bucket_name, cloud_endpoint) -> None:
     """
     Connects to RabbitMQ, declares exchanges and queues, and consumes messages.
 
@@ -259,23 +259,23 @@ def receive_messages(queue_name: str, error_queue_name: str, s3_client, s3_bucke
 
     # Connect to RabbitMQ and open a channel
     try:
-        connection = connect_robust("amqp://guest:guest@localhost/")
-        channel = connection.channel()
+        connection = await connect_robust("amqp://guest:guest@localhost/")
+        channel = await connection.channel()
         logger.info("connect to RabbitMQ")
     except ConnectionError:
         logger.error("Failed to connect to RabbitMQ")
         return
 
     # Create an exchange and a queue, and bind them together
-    exchange = channel.declare_exchange("images-exchange", ExchangeType.FANOUT)
-    queue = channel.declare_queue(queue_name, durable=False)
+    exchange = await channel.declare_exchange("images-exchange", ExchangeType.FANOUT)
+    queue = await channel.declare_queue(queue_name, durable=False)
     global error_exchange
     global error_queue
-    error_exchange = channel.declare_exchange("error-exchange", ExchangeType.FANOUT)
-    error_queue = channel.declare_queue(error_queue_name, durable=True)
+    error_exchange = await channel.declare_exchange("error-exchange", ExchangeType.FANOUT)
+    error_queue = await channel.declare_queue(error_queue_name, durable=True)
 
-    queue.bind(exchange)
-    error_queue.bind(error_exchange)
+    await queue.bind(exchange)
+    await error_queue.bind(error_exchange)
 
     # Set up a callback to process messages as they are received
     def message_callback(message: IncomingMessage):
@@ -294,21 +294,22 @@ def receive_messages(queue_name: str, error_queue_name: str, s3_client, s3_bucke
     # Start consuming messages from the queue
     connection_status = check_connection()
     if connection_status:
-        error_queue.consume(message_callback)
-    queue.consume(message_callback)
+        await error_queue.consume(message_callback)
+    await queue.consume(message_callback)
 
     # Wait indefinitely
     event = threading.Event()
     while not event.is_set():
         try:
-            time.sleep(1)
+            await asyncio.sleep(1)
         except KeyboardInterrupt:
             break
 
     # Close the channel and connection
-    channel.close()
-    connection.close()
+    await channel.close()
+    await connection.close()
 
+# ...
 
 # Function to process messages from RabbitMQ
 def process_message(message: IncomingMessage, s3_client, s3_bucket_name, cloud_endpoint) -> None:

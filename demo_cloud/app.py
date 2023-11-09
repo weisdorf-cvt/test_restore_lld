@@ -41,7 +41,7 @@ def receive_message():
         data = request.get_json()
         # Process the received data
         # You can validate and print the contents here
-        print("Received message:", data)
+        # print("Received message:", data)
         return jsonify({'status': 'success', 'message': 'Message received and processed successfully'})
     except Exception as e:
         print("Error processing message:", str(e))

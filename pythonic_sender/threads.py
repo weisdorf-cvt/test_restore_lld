@@ -351,6 +351,8 @@ def process_message(message: IncomingMessage, s3_client, s3_bucket_name, cloud_e
         s3_bucket_name (str): The name of the S3 bucket to upload health information to.
         cloud_endpoint: cloud endpoint to send the messages.
     """
+    Does_s3_object_exist = False
+
     # Get the body and headers from the message
     message_body = message.body
     message_headers = message.headers
@@ -359,52 +361,45 @@ def process_message(message: IncomingMessage, s3_client, s3_bucket_name, cloud_e
         try:
             logger.info("Processing message with headers: %s", message_headers)
 
-            # Check the encoding of the message body
-            encoding_result = chardet.detect(message_body)
-            encoding = encoding_result["encoding"]
-
-            if encoding:
-                if encoding != "utf-8":
-                    # Convert the message body to UTF-8
-                    message_body = message_body.decode(encoding).encode("utf-8")
-                else:
-                    logger.warning("Unable to detect encoding. Assuming UTF-8.")
-
-            # Decode the base64 byte data
-            decoded_message_body = base64.b64decode(message_body).decode("utf-8")
-            decompressed_message_body = gzip.decompress(base64.b64decode(message_body)).decode("utf-8")
-
             # Check if message_headers exist before using it
             if message_headers:
-                # Create headers for the POST request
-                custom_headers = {'Content-Type': 'application/json'}
 
-                endpoint = '/receive_message'
-                url = cloud_endpoint + endpoint
+                # Check if s3_object exists
+                if(Does_s3_object_exist):
 
-                # Send the POST request with both message data and headers
-                response = requests.post(
-                    url,
-                    json=decompressed_message_body,
-                    headers={**custom_headers, **message_headers}
-                )
-
-                if response.status_code == 200:
-                    logger.info("Data uploaded successfully")
-                    logger.info("Response content: %s", response.text)
+                #     # Use the S3 client to upload the data to an S3 bucket
+                #     s3_object_key = f'{message_headers["type"]}/{message_headers["lat"]}_{message_headers["lon"]}.json'
+                #     s3_client.upload_fileobj(
+                #         BytesIO(json.dumps(message_body).encode('utf-8')),
+                #         s3_bucket_name,
+                #         s3_object_key
+                #     )
+                    logger.info("Data uploaded to S3 successfully")
+                    
                 else:
-                    logger.error("Error uploading data - HTTP Status Code: %s", response.status_code)
-                    logger.error("Response content: %s", response.text)
 
-                # # Use the S3 client to upload the data to an S3 bucket
-                # s3_object_key = f'{message_headers["type"]}/{message_headers["lat"]}_{message_headers["lon"]}.json'
-                # s3_client.upload_fileobj(
-                #     BytesIO(json.dumps(message_body).encode('utf-8')),
-                #     s3_bucket_name,
-                #     s3_object_key
-                # )
+                    # Encode the base64 byte data
+                    Encoded_message_body = base64.b64encode(message_body).decode("utf-8").encode("utf-8")
 
-                # logger.info("Data uploaded to S3 successfully")
+                    # Create headers for the POST request
+                    custom_headers = {'Content-Type': 'application/json'}
+
+                    endpoint = '/receive_message'
+                    url = cloud_endpoint + endpoint
+
+                    # Send the POST request with both message data and headers
+                    response = requests.post(
+                        url,
+                        json=Encoded_message_body,
+                        headers={**custom_headers, **message_headers}
+                    )
+
+                    if response.status_code == 200:
+                        logger.info("Data uploaded successfully")
+                        logger.info("Response content: %s", response.text)
+                    else:
+                        logger.error("Error uploading data - HTTP Status Code: %s", response.status_code)
+                        logger.error("Response content: %s", response.text)
 
         except NoCredentialsError:
             logger.error("AWS credentials not available. Unable to upload data to S3.")

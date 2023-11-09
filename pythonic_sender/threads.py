@@ -365,7 +365,7 @@ def process_message(message: IncomingMessage, s3_client, s3_bucket_name, cloud_e
             if message_headers:
 
                 # Check if s3_object exists
-                if(Does_s3_object_exist):
+                if Does_s3_object_exist:
 
                 #     # Use the S3 client to upload the data to an S3 bucket
                 #     s3_object_key = f'{message_headers["type"]}/{message_headers["lat"]}_{message_headers["lon"]}.json'

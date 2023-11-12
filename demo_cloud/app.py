@@ -72,12 +72,16 @@ def receive_message():
             # Convert total message weight to kilobytes
             total_message_weight_kb = total_message_weight / 1024
 
+            # Calculate average message weight in kilobytes
+            avg_message_weight_kb = avg_message_weight / 1024
+
             # Log statistics to the file
             logger.info(f"Messages per second: {message_count / elapsed_time}")
             logger.info(f"Average message weight: {avg_message_weight} bytes")
             logger.info(f"Total message weight: {total_message_weight_kb} kilobytes")
+            logger.info(f"Average message weight: {avg_message_weight_kb} kilobytes")
 
-            # Reset counters and timer
+            # Reset counters and timers
             message_count = 0
             total_message_weight = 0
             start_time = time.time()

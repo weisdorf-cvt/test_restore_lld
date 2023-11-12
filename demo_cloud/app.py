@@ -4,10 +4,18 @@ from flask_cors import CORS
 import logging
 import os
 import signal
+from concurrent_log_handler import ConcurrentRotatingFileHandler
 
 # Configure logging
-logging.basicConfig(level=logging.INFO)
+log_file = './cloud_logs.log'
+print(f"Log file path: {log_file}")  # Add this line for debugging
+file_handler = ConcurrentRotatingFileHandler(log_file, 'a', maxBytes=5*1024*1024, backupCount=2)
+formatter = logging.Formatter('%(asctime)s - %(levelname)s - %(message)s')
+file_handler.setFormatter(formatter)
+
 logger = logging.getLogger(__name__)
+logger.addHandler(file_handler)
+logger.setLevel(logging.INFO)  # Set the desired logging level
 
 app = Flask(__name__)
 CORS(app)  # Enable CORS for all routes
@@ -58,14 +66,14 @@ def receive_message():
         # Calculate elapsed time
         elapsed_time = time.time() - start_time
 
-        # Check if one minute has passed
-        if elapsed_time >= 60:
+        # Check if 5 seconds have passed
+        if elapsed_time >= 5:
             # Calculate average message weight
             avg_message_weight = total_message_weight / message_count
 
-            # Print statistics
-            print(f"Messages per second: {message_count / elapsed_time}")
-            print(f"Average message weight: {avg_message_weight} bytes")
+            # Log statistics to the file
+            logger.info(f"Messages per second: {message_count / elapsed_time}")
+            logger.info(f"Average message weight: {avg_message_weight} bytes")
 
             # Reset counters and timer
             message_count = 0
@@ -75,6 +83,7 @@ def receive_message():
         return jsonify({'status': 'success', 'message': 'Message received and processed successfully'})
     except Exception as e:
         print("Error processing message:", str(e))
+        logger.error("Error processing message: %s", str(e))
         return jsonify({'status': 'failure', 'message': 'Failed to process the message'}), 500
 
 # Endpoint to receive operation results

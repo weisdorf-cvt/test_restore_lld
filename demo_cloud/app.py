@@ -54,34 +54,38 @@ def receive_message():
     global message_count, total_message_weight, start_time
 
     try:
+        # Retrieve JSON payload from the HTTP POST request
         data = request.get_json()
-        # Process the received data
-        # You can validate and print the contents here
-        # print("Received message:", data)
 
         # Update counters
         message_count += 1
-        total_message_weight += len(str(data))  # You can modify this based on the actual data size
+        total_message_weight += len(str(data))  # Modify this based on the actual data size
 
         # Calculate elapsed time
         elapsed_time = time.time() - start_time
 
-        # Check if 5 seconds have passed
-        if elapsed_time >= 5:
+        # Check if 10 seconds have passed
+        if elapsed_time >= 10:
             # Calculate average message weight
             avg_message_weight = total_message_weight / message_count
+
+            # Convert total message weight to kilobytes
+            total_message_weight_kb = total_message_weight / 1024
 
             # Log statistics to the file
             logger.info(f"Messages per second: {message_count / elapsed_time}")
             logger.info(f"Average message weight: {avg_message_weight} bytes")
+            logger.info(f"Total message weight: {total_message_weight_kb} kilobytes")
 
             # Reset counters and timer
             message_count = 0
             total_message_weight = 0
             start_time = time.time()
 
+        # Respond with a success status
         return jsonify({'status': 'success', 'message': 'Message received and processed successfully'})
     except Exception as e:
+        # Log error message and respond with a failure status
         print("Error processing message:", str(e))
         logger.error("Error processing message: %s", str(e))
         return jsonify({'status': 'failure', 'message': 'Failed to process the message'}), 500

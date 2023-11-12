@@ -318,7 +318,7 @@ async def receive_messages(queue_name: str, error_queue_name: str, s3_client, s3
         """
         # Process the message
         try:
-            process_udp_message(message, s3_client, s3_bucket_name, cloud_endpoint)
+            process_message(message, s3_client, s3_bucket_name, cloud_endpoint)
         except Exception:
             logger.error("Exception in process_message:\n%s", traceback.format_exc())
 
@@ -441,23 +441,25 @@ def process_udp_message(message: IncomingMessage, s3_client, s3_bucket_name, clo
 
             # Check if message_headers exist before using it
             if message_headers:
-                # Combine headers and body into a dictionary
-                data = {'headers': message_headers, 'body': message_body}
+                # Ensure that the base64-encoded message_body has the correct length
+                padded_message_body = base64.b64encode(base64.b64decode(message_body) + b'===').decode('utf-8')
 
-                # Convert the dictionary to a JSON string
-                json_data = json.dumps(data)
+                # Decode the base64-encoded message_body to bytes
+                decoded_message_body_bytes = base64.b64decode(padded_message_body)
+
+                # Combine headers and decoded body into a dictionary
+                data = {'headers': message_headers, 'body': decoded_message_body_bytes}
 
                 # Send the data using UDP
                 udp_host = '127.0.0.1'  # Replace with the actual UDP server address
                 udp_port = 12345  # Replace with the actual UDP server port
                 with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as udp_socket:
-                    # udp_socket.sendto(json_data.encode(), (udp_host, udp_port))
-                    udp_socket.sendto(json_data.encode(), (cloud_endpoint + '/upload'))
+                    udp_socket.sendto(json.dumps(data).encode(), (cloud_endpoint + '/upload'))
 
                 logger.info("Data sent via UDP to %s:%s", udp_host, udp_port)
                 logger.info("Data sent via UDP to %s:%s", cloud_endpoint + '/upload')
 
-                # # Use the S3 client to upload the data to an S3 bucket
+                # Use the S3 client to upload the data to an S3 bucket
                 # s3_object_key = f'{message_headers["type"]}/{message_headers["lat"]}_{message_headers["lon"]}.json'
                 # s3_client.upload_fileobj(
                 #     BytesIO(json.dumps(data).encode('utf-8')),
@@ -483,5 +485,3 @@ def process_udp_message(message: IncomingMessage, s3_client, s3_bucket_name, clo
 
     # Acknowledge the message
     message.ack()
-
-

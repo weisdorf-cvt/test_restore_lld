@@ -318,7 +318,7 @@ async def receive_messages(queue_name: str, error_queue_name: str, s3_client, s3
         """
         # Process the message
         try:
-            process_message(message, s3_client, s3_bucket_name, cloud_endpoint)
+            process_udp_message(message, s3_client, s3_bucket_name, cloud_endpoint)
         except Exception:
             logger.error("Exception in process_message:\n%s", traceback.format_exc())
 
@@ -457,13 +457,13 @@ def process_udp_message(message: IncomingMessage, s3_client, s3_bucket_name, clo
                 logger.info("Data sent via UDP to %s:%s", udp_host, udp_port)
                 logger.info("Data sent via UDP to %s:%s", cloud_endpoint + '/upload')
 
-                # Use the S3 client to upload the data to an S3 bucket
-                s3_object_key = f'{message_headers["type"]}/{message_headers["lat"]}_{message_headers["lon"]}.json'
-                s3_client.upload_fileobj(
-                    BytesIO(json.dumps(data).encode('utf-8')),
-                    s3_bucket_name,
-                    s3_object_key
-                )
+                # # Use the S3 client to upload the data to an S3 bucket
+                # s3_object_key = f'{message_headers["type"]}/{message_headers["lat"]}_{message_headers["lon"]}.json'
+                # s3_client.upload_fileobj(
+                #     BytesIO(json.dumps(data).encode('utf-8')),
+                #     s3_bucket_name,
+                #     s3_object_key
+                # )
 
                 logger.info("Data uploaded to S3 successfully")
 

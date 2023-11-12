@@ -1,3 +1,4 @@
+import time
 from flask import Flask, request, jsonify
 from flask_cors import CORS
 import logging
@@ -10,6 +11,11 @@ logger = logging.getLogger(__name__)
 
 app = Flask(__name__)
 CORS(app)  # Enable CORS for all routes
+
+# Initialize counters and variables
+message_count = 0
+total_message_weight = 0
+start_time = time.time()
 
 # Endpoint to receive messages
 @app.route('/receive_message', methods=['POST'])
@@ -37,11 +43,35 @@ def receive_message():
     Returns:
     JSON: Status of the operation.
     """
+    global message_count, total_message_weight, start_time
+
     try:
         data = request.get_json()
         # Process the received data
         # You can validate and print the contents here
         # print("Received message:", data)
+
+        # Update counters
+        message_count += 1
+        total_message_weight += len(str(data))  # You can modify this based on the actual data size
+
+        # Calculate elapsed time
+        elapsed_time = time.time() - start_time
+
+        # Check if one minute has passed
+        if elapsed_time >= 60:
+            # Calculate average message weight
+            avg_message_weight = total_message_weight / message_count
+
+            # Print statistics
+            print(f"Messages per second: {message_count / elapsed_time}")
+            print(f"Average message weight: {avg_message_weight} bytes")
+
+            # Reset counters and timer
+            message_count = 0
+            total_message_weight = 0
+            start_time = time.time()
+
         return jsonify({'status': 'success', 'message': 'Message received and processed successfully'})
     except Exception as e:
         print("Error processing message:", str(e))

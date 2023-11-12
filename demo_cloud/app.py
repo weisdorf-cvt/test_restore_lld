@@ -1,3 +1,4 @@
+import json
 import time
 from flask import Flask, request, jsonify
 from flask_cors import CORS
@@ -5,7 +6,7 @@ import logging
 import os
 import signal
 from concurrent_log_handler import ConcurrentRotatingFileHandler
-
+import sys
 # Configure logging
 log_file = './cloud_logs.log'
 print(f"Log file path: {log_file}")  # Add this line for debugging
@@ -57,9 +58,26 @@ def receive_message():
         # Retrieve JSON payload from the HTTP POST request
         data = request.get_json()
 
+        #  # Retrieve raw UDP data from the request
+        # udp_data = request.get_data()
+
+        # # Decode the UDP data (assuming it's JSON)
+        # decoded_data = udp_data.decode('utf-8')
+
+        # # Convert the decoded data to a Python dictionary
+        # data = json.loads(decoded_data)
+
+
         # Update counters
         message_count += 1
-        total_message_weight += len(str(data))  # Modify this based on the actual data size
+
+        # total_message_weight += len(str(data))  # Modify this based on the actual data size
+
+        # total_message_weight += sys.getsizeof(str(data))
+
+        # Calculate the size of the JSON data
+        message_size = len(json.dumps(data))
+        total_message_weight += message_size
 
         # Calculate elapsed time
         elapsed_time = time.time() - start_time

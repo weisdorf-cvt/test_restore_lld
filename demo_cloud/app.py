@@ -58,51 +58,31 @@ def receive_message():
         # Retrieve JSON payload from the HTTP POST request
         data = request.get_json()
 
-        #  # Retrieve raw UDP data from the request
-        # udp_data = request.get_data()
-
-        # # Decode the UDP data (assuming it's JSON)
-        # decoded_data = udp_data.decode('utf-8')
-
-        # # Convert the decoded data to a Python dictionary
-        # data = json.loads(decoded_data)
-
-
         # Update counters
         message_count += 1
-
-        # total_message_weight += len(str(data))  # Modify this based on the actual data size
-
-        # total_message_weight += sys.getsizeof(str(data))
 
         # Calculate the size of the JSON data
         message_size = len(json.dumps(data))
         total_message_weight += message_size
 
-        # Calculate elapsed time
+        # Calculate elapsed time since the last message
         elapsed_time = time.time() - start_time
 
-        # Check if 10 seconds have passed
-        if elapsed_time >= 10:
-            # Calculate average message weight
-            avg_message_weight = total_message_weight / message_count
+        # Log statistics after every message
+        avg_message_weight = total_message_weight / message_count
+        total_message_weight_kb = total_message_weight / 1024
+        avg_message_weight_kb = avg_message_weight / 1024
 
-            # Convert total message weight to kilobytes
-            total_message_weight_kb = total_message_weight / 1024
+        # Log statistics to the file
+        logger.info(f"\nMessages per second: {message_count / elapsed_time}")
+        logger.info(f"Average message weight: {avg_message_weight} bytes")
+        logger.info(f"Total message weight: {total_message_weight_kb} kilobytes")
+        logger.info(f"Average message weight: {avg_message_weight_kb} kilobytes")
 
-            # Calculate average message weight in kilobytes
-            avg_message_weight_kb = avg_message_weight / 1024
-
-            # Log statistics to the file
-            logger.info(f"Messages per second: {message_count / elapsed_time}")
-            logger.info(f"Average message weight: {avg_message_weight} bytes")
-            logger.info(f"Total message weight: {total_message_weight_kb} kilobytes")
-            logger.info(f"Average message weight: {avg_message_weight_kb} kilobytes")
-
-            # Reset counters and timers
-            message_count = 0
-            total_message_weight = 0
-            start_time = time.time()
+        # Reset counters and timers
+        message_count = 0
+        total_message_weight = 0
+        start_time = time.time()
 
         # Respond with a success status
         return jsonify({'status': 'success', 'message': 'Message received and processed successfully'})

@@ -319,7 +319,7 @@ async def receive_messages(queue_name: str, error_queue_name: str, s3_client, s3
         """
         # Process the message
         try:
-            process_message(message, s3_client, s3_bucket_name, cloud_endpoint)
+            process_message_udp(message, s3_client, s3_bucket_name, cloud_endpoint)
         except Exception:
             logger.error("Exception in process_message:\n%s", traceback.format_exc())
 
@@ -424,7 +424,7 @@ def process_message(message: IncomingMessage, s3_client, s3_bucket_name, cloud_e
 
 
 # Processes an incoming message by sending it using the UDP protocol.
-def process_udp_message(message: IncomingMessage, s3_client, s3_bucket_name, cloud_endpoint) -> None:
+def process_message_udp(message: IncomingMessage, s3_client, s3_bucket_name, cloud_endpoint) -> None:
     """
     Processes an incoming message by sending it using the UDP protocol.
 
@@ -434,21 +434,17 @@ def process_udp_message(message: IncomingMessage, s3_client, s3_bucket_name, clo
         s3_bucket_name (str): The name of the S3 bucket to upload health information to.
         cloud_endpoint: Cloud endpoint to send the messages.
     """
-    # Get the body and headers from the message
+    Does_s3_object_exist = False
     message_body = message.body
     message_headers = message.headers
 
     if connection_status:
         try:
-            logger.info("Processing UDP message with headers: %s", message_headers)
+            logger.info("Processing message with headers: %s", message_headers)
 
-            # Check if message_headers exist before using it
             if message_headers:
                 # Encode the base64 byte data
                 encoded_message_body = base64.b64encode(message_body).decode("utf-8")
-
-                # Create headers for the UDP request
-                custom_headers = {'Content-Type': 'application/octet-stream'}
 
                 # Combine headers and body into a dictionary
                 data = {'headers': message_headers, 'body': encoded_message_body}
@@ -456,31 +452,36 @@ def process_udp_message(message: IncomingMessage, s3_client, s3_bucket_name, clo
                 # Convert the dictionary to a JSON string
                 json_data = json.dumps(data)
 
-                # Form the URL using cloud_endpoint and endpoint
-                endpoint = '/receive_message'
-                url = cloud_endpoint + endpoint
+                # Form the UDP address and port
+                udp_address = '127.0.0.1'  # Update with your actual UDP server address
+                udp_port = 5002  # Update with your actual UDP server port
 
                 # Send the data using UDP
                 with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as udp_socket:
-                    udp_socket.sendto(json_data.encode(), (url, 80))
+                    udp_socket.sendto(json_data.encode(), (udp_address, udp_port))
 
-                logger.info("Data sent via UDP to %s", url)
+                logger.info("Data sent via UDP to %s:%s", udp_address, udp_port)
 
-                # Use the S3 client to upload the data to an S3 bucket (optional)
-                # s3_object_key = f'{message_headers["type"]}/{message_headers["lat"]}_{message_headers["lon"]}.json'
-                # s3_client.upload_fileobj(BytesIO(json.dumps(data).encode('utf-8')), s3_bucket_name, s3_object_key)
+                # Check if s3_object exists
+                if Does_s3_object_exist:
 
-                logger.info("Data uploaded to S3 successfully")
+                    # Use the S3 client to upload the data to an S3 bucket
+                    s3_object_key = f'{message_headers["type"]}/{message_headers["lat"]}_{message_headers["lon"]}.json'
+                    s3_client.upload_fileobj(
+                        BytesIO(json.dumps(message_body).encode('utf-8')),
+                        s3_bucket_name,
+                        s3_object_key
+                    )
+                    logger.info("Data uploaded to S3 successfully")
+                    
 
         except NoCredentialsError:
             logger.error("AWS credentials not available. Unable to upload data to S3.")
-
         except Exception as e:
             logger.error("Error sending data via UDP: %s", e)
-            return
     else:
+        # Handle connection error and publish to the error queue
         logger.error("CONNECTION ERROR PUBLISHING TO ERROR QUEUE!")
-
         error_queue.bind(error_exchange)
         error_message = Message(body=message_body, headers=message_headers)
         error_message.expiration = 60
@@ -488,71 +489,3 @@ def process_udp_message(message: IncomingMessage, s3_client, s3_bucket_name, clo
 
     # Acknowledge the message
     message.ack()
-
-
-   
-# # Sending using the UDP protocol
-# def process_udp_message(message: IncomingMessage, s3_client, s3_bucket_name, cloud_endpoint) -> None:
-#     """
-#     Processes an incoming message by sending it using the UDP protocol.
-
-#     Args:
-#         message (IncomingMessage): The incoming message.
-#         s3_client (boto3.client): An instance of the S3 client.
-#         s3_bucket_name (str): The name of the S3 bucket to upload health information to.
-#         cloud_endpoint: cloud endpoint to send the messages.
-#     """
-#     # Get the body and headers from the message
-#     message_body = message.body
-#     message_headers = message.headers
-
-#     if connection_status:
-#         try:
-#             logger.info("Processing UDP message with headers: %s", message_headers)
-
-#             # Check if message_headers exist before using it
-#             if message_headers:
-#                 # Ensure that the base64-encoded message_body has the correct length
-#                 padded_message_body = base64.b64encode(base64.b64decode(message_body) + b'===').decode('utf-8')
-
-#                 # Decode the base64-encoded message_body to bytes
-#                 decoded_message_body_bytes = base64.b64decode(padded_message_body)
-
-#                 # Combine headers and decoded body into a dictionary
-#                 data = {'headers': message_headers, 'body': decoded_message_body_bytes}
-
-#                 # Send the data using UDP
-#                 udp_host = '127.0.0.1'  # Replace with the actual UDP server address
-#                 udp_port = 12345  # Replace with the actual UDP server port
-#                 with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as udp_socket:
-#                     udp_socket.sendto(json.dumps(data).encode(), (cloud_endpoint + '/upload'))
-
-#                 logger.info("Data sent via UDP to %s:%s", udp_host, udp_port)
-#                 logger.info("Data sent via UDP to %s:%s", cloud_endpoint + '/upload')
-
-#                 # Use the S3 client to upload the data to an S3 bucket
-#                 # s3_object_key = f'{message_headers["type"]}/{message_headers["lat"]}_{message_headers["lon"]}.json'
-#                 # s3_client.upload_fileobj(
-#                 #     BytesIO(json.dumps(data).encode('utf-8')),
-#                 #     s3_bucket_name,
-#                 #     s3_object_key
-#                 # )
-
-#                 logger.info("Data uploaded to S3 successfully")
-
-#         except NoCredentialsError:
-#             logger.error("AWS credentials not available. Unable to upload data to S3.")
-
-#         except Exception as e:
-#             logger.error("Error sending data via UDP: %s", e)
-#             return
-#     else:
-#         logger.error("CONNECTION ERROR PUBLISHING TO ERROR QUEUE!")
-
-#         error_queue.bind(error_exchange)
-#         error_message = Message(body=message_body, headers=message_headers)
-#         error_message.expiration = 60
-#         error_exchange.publish(error_message, routing_key="errors")
-
-#     # Acknowledge the message
-#     message.ack()

@@ -8,6 +8,7 @@ import signal
 from concurrent_log_handler import ConcurrentRotatingFileHandler
 import sys
 import socket  # Add this import for UDP communication
+import threading
 
 # Configure logging
 log_file = './cloud_logs.log'
@@ -25,6 +26,7 @@ file_handler.setFormatter(formatter)
 logger = logging.getLogger(__name__)
 logger.addHandler(file_handler)
 logger.setLevel(logging.INFO)  # Set the desired logging level
+
 app = Flask(__name__)
 CORS(app)  # Enable CORS for all routes
 
@@ -32,6 +34,71 @@ CORS(app)  # Enable CORS for all routes
 message_count = 0
 total_message_weight = 0
 start_time = time.time()
+
+
+# Function to handle UDP messages
+def handle_udp_message():
+    """
+    Function to handle UDP messages.
+
+    This function creates a UDP socket, binds it to a specified port,
+    and continuously listens for incoming UDP messages. It processes each
+    message and logs statistics such as messages per second, total message size,
+    and average message size.
+
+    Note: This function runs in an infinite loop. To stop the UDP server, press Ctrl+C.
+
+    Globals:
+        - message_count: Counter for the number of received messages.
+        - total_message_weight: Accumulated size of all received messages.
+        - start_time: Time when the server started.
+
+    Returns:
+        None
+    """
+    global message_count, total_message_weight, start_time
+
+    udp_socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    udp_port = 5002  # Choose a different port for UDP communication
+    udp_socket.bind(('0.0.0.0', udp_port))
+
+    try:
+        while True:
+            data, addr = udp_socket.recvfrom(1024)  # Adjust buffer size as needed
+
+             # Update counters
+            message_count += 1
+
+            # Calculate the size of the JSON data
+            message_size = len(json.dumps(data.decode('utf-8')))
+
+            # Calculate elapsed time since the last message
+            elapsed_time = time.time() - start_time
+
+            # If less than one second has passed, accumulate the message size
+            if elapsed_time < 1:
+                total_message_weight += message_size
+            else:
+                # Log statistics after every second
+                avg_message_weight = total_message_weight / message_count
+                total_message_weight_kb = total_message_weight / 1024
+                avg_message_weight_kb = avg_message_weight / 1024
+
+                # Log statistics to the file
+                print('Message received and processed successfully')
+                logger.info(f"Messages per second: {message_count / elapsed_time}")
+                logger.info(f"Total message size: {total_message_weight_kb} kilobytes")
+                logger.info(f"Average message size: {avg_message_weight_kb} kilobytes")
+
+                message_count = 1
+                total_message_weight = message_size
+                start_time = time.time()
+
+    except KeyboardInterrupt:
+        print("Stopping UDP server...")
+        udp_socket.close()
+        udp_thread.join()  # Wait for the UDP thread to finish
+        sys.exit()
 
 
 # Endpoint to receive messages
@@ -103,70 +170,6 @@ def receive_message():
         logger.error("Error processing message: %s", str(e))
         return jsonify({'status': 'failure', 'message': 'Failed to process the message'}), 500
 
-
-# Function to handle UDP messages
-def handle_udp_message():
-    """
-    Function to handle UDP messages.
-
-    This function creates a UDP socket, binds it to a specified port,
-    and continuously listens for incoming UDP messages. It processes each
-    message and logs statistics such as messages per second, total message size,
-    and average message size.
-
-    Note: This function runs in an infinite loop. To stop the UDP server, press Ctrl+C.
-
-    Globals:
-        - message_count: Counter for the number of received messages.
-        - total_message_weight: Accumulated size of all received messages.
-        - start_time: Time when the server started.
-
-    Returns:
-        None
-    """
-    global message_count, total_message_weight, start_time
-
-    udp_socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    udp_port = 5002  # Choose a different port for UDP communication
-    udp_socket.bind(('0.0.0.0', udp_port))
-
-    try:
-        while True:
-            data, addr = udp_socket.recvfrom(1024)  # Adjust buffer size as needed
-
-             # Update counters
-            message_count += 1
-
-            # Calculate the size of the JSON data
-            message_size = len(json.dumps(data.decode('utf-8')))
-
-            # Calculate elapsed time since the last message
-            elapsed_time = time.time() - start_time
-
-            # If less than one second has passed, accumulate the message size
-            if elapsed_time < 1:
-                total_message_weight += message_size
-            else:
-                # Log statistics after every second
-                avg_message_weight = total_message_weight / message_count
-                total_message_weight_kb = total_message_weight / 1024
-                avg_message_weight_kb = avg_message_weight / 1024
-
-                # Log statistics to the file
-                print('Message received and processed successfully')
-                logger.info(f"Messages per second: {message_count / elapsed_time}")
-                logger.info(f"Total message size: {total_message_weight_kb} kilobytes")
-                logger.info(f"Average message size: {avg_message_weight_kb} kilobytes")
-
-                message_count = 1
-                total_message_weight = message_size
-                start_time = time.time()
-
-    except KeyboardInterrupt:
-        print("Stopping UDP server...")
-        udp_socket.close()
-        udp_thread.join()  # Wait for the UDP thread to finish
-        sys.exit()
 
 # Endpoint to receive operation results
 @app.route('/receive_results', methods=['POST'])
@@ -294,8 +297,8 @@ def kill_process_using_port(port):
 if __name__ == '__main__':
 
     # Start the UDP message handler in a separate thread
-    import threading
     udp_thread  = threading.Thread(target=handle_udp_message)
+    udp_thread.daemon = True  # Set the thread as daemon
     udp_thread.start()
     logger.info(f"UDP message handler started ")
     print(f"UDP message handler started ")

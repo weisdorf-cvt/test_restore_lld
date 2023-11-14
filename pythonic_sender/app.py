@@ -28,8 +28,14 @@ from threads import update_connection_status_thread, start_flask_app_thread, cre
 stop_threads_flag = False
 
 # Configure logging
-log_file = './log_file.log'
+log_file = './server_logs.log'
 print(f"Log file path: {log_file}")  # Add this line for debugging
+
+# Check if the log file exists, and if so, delete its contents
+if os.path.exists(log_file):
+    with open(log_file, 'w'):
+        pass  # This will truncate the file, effectively deleting its contents
+
 file_handler = ConcurrentRotatingFileHandler(log_file, 'a', maxBytes=5*1024*1024, backupCount=2)
 formatter = logging.Formatter('%(asctime)s - %(levelname)s - %(message)s')
 file_handler.setFormatter(formatter)

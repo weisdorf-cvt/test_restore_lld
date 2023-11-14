@@ -12,6 +12,12 @@ import socket  # Add this import for UDP communication
 # Configure logging
 log_file = './cloud_logs.log'
 print(f"Log file path: {log_file}")  # Add this line for debugging
+
+# Check if the log file exists, and if so, delete its contents
+if os.path.exists(log_file):
+    with open(log_file, 'w'):
+        pass  # This will truncate the file, effectively deleting its contents
+
 file_handler = ConcurrentRotatingFileHandler(log_file, 'a', maxBytes=5*1024*1024, backupCount=2)
 formatter = logging.Formatter('%(asctime)s - %(levelname)s - %(message)s')
 file_handler.setFormatter(formatter)
@@ -19,7 +25,6 @@ file_handler.setFormatter(formatter)
 logger = logging.getLogger(__name__)
 logger.addHandler(file_handler)
 logger.setLevel(logging.INFO)  # Set the desired logging level
-
 app = Flask(__name__)
 CORS(app)  # Enable CORS for all routes
 

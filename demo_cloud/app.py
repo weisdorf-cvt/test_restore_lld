@@ -294,10 +294,25 @@ def kill_process_using_port(port):
     except:
         print(f"Failed to kill process using port {port}")
 
-if __name__ == '__main__':
 
+# Run the Flask application.
+def run_flask_app(port):
+    """
+    Run the Flask application.
+
+    This function starts the Flask application on the specified port.
+
+    Parameters:
+        - port (int): The port number on which the Flask app will run.
+
+    Returns:
+        None
+    """
+    app.run(port=port, use_reloader=False, threaded=True)
+
+if __name__ == '__main__':
     # Start the UDP message handler in a separate thread
-    udp_thread  = threading.Thread(target=handle_udp_message)
+    udp_thread = threading.Thread(target=handle_udp_message)
     udp_thread.daemon = True  # Set the thread as daemon
     udp_thread.start()
     logger.info(f"UDP message handler started ")
@@ -309,9 +324,15 @@ if __name__ == '__main__':
         # Kill the process using the port
         kill_process_using_port(port)
 
-    # Start the Flask app
-    app.run(port=port)
+    # # Start the Flask app in a separate thread
+    # flask_thread = threading.Thread(target=run_flask_app, args=(port,))
+    # flask_thread.daemon = True  # Set the thread as daemon
+    # flask_thread.start()
+
+
+    # Run the Flask app
+    app.run(port=port, use_reloader=False, threaded=True)
+
+    # The following lines will be executed immediately
     logger.info(f"Server started on port {port}")
     print(f"Server started on port {port}")
-
-    

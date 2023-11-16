@@ -6,7 +6,7 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 # Check if the C++ program is running, and launch it if not.
-def check_and_launch_cpp_program():
+def check_and_launch_cpp_program(index):
     """
     Check if the C++ program is running, and launch it if not.
 
@@ -17,21 +17,12 @@ def check_and_launch_cpp_program():
     """
     try:
         # Check if the C++ program is running
-        if not subprocess.run(['pgrep', '-f', './main decklink 0'], capture_output=True).stdout.strip():
-            if not subprocess.run(['pgrep', '-f', './main decklink 1'], capture_output=True).stdout.strip():
-                # If neither decklink 0 nor decklink 1 is running, launch decklink 0
-                subprocess.run(['../build/main', 'decklink', '0'])
-                return True, "C++ program launched successfully."
-            else:
-                # If decklink 1 is running, launch decklink 2
-                subprocess.run(['../build/main', 'decklink', '2'])
-                return True, "C++ program launched successfully."
+        if not subprocess.run(['pgrep', '-f', f'./main decklink {index}'], capture_output=True).stdout.strip():
+            # If not running, launch the C++ program
+            subprocess.run(['../build/main', 'decklink', str(index)])
+            return True, f"C++ program at index {index} launched successfully."
         else:
-            # If decklink 0 is running, launch decklink 1
-            subprocess.run(['../build/main', 'decklink', '1'])
-            return True, "C++ program launched successfully."
+            return False, f"C++ program at index {index} is already running."
     except subprocess.CalledProcessError as e:
-        logger.error(f"Error checking and launching C++ program: {e}")
         # Handle the error as needed
-        return False, f"Error checking and launching C++ program: {e}"
-
+        return False, f"Error checking and launching C++ program at index {index}: {e}"

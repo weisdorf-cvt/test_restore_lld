@@ -327,8 +327,8 @@ def main():
         threads.append(periodic_thread)
 
         # Add thread for checking and launching the C++ program
-        cpp_program_thread = threading.Thread(target=check_and_launch_cpp_program_thread, daemon=True, name="Cpp-Program-Thread")
-        threads.append(cpp_program_thread)
+        # cpp_program_thread = threading.Thread(target=check_and_launch_cpp_program_thread, daemon=True, name="Cpp-Program-Thread")
+        # threads.append(cpp_program_thread)
 
         # Add thread for receive_messages
         receive_messages_thread = threading.Thread(

@@ -18,6 +18,7 @@ from botocore.exceptions import NoCredentialsError
 from concurrent_log_handler import ConcurrentRotatingFileHandler
 from botocore.exceptions import NoCredentialsError
 from requests.exceptions import RequestException, ConnectionError
+from process_cameras import create_processes
 
 # Import the functions from the files
 from processes import monitor_threads, start_threads, stop_threads, listen_to_s3_events
@@ -352,6 +353,16 @@ def main():
         # Create a process to monitor and restart threads
         monitor_process = multiprocessing.Process(target=monitor_threads, args=(threads, start_event, queue))
         monitor_process.start()
+
+        processes = create_processes()
+
+        # Run the processes
+        for process in processes:
+            process.start()
+
+        # Optionally, you can wait for the processes to finish
+        for process in processes:
+            process.join()
 
         # Start the process to listen to S3 events
         # listen_to_s3_events_process = multiprocessing.Process(target=listen_to_s3_events, args=(s3_client, threads, start_event, queue))

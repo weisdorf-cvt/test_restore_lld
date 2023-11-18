@@ -22,7 +22,7 @@ logger.setLevel(logging.INFO)  # Set the desired logging level
 
 
 # Activates all processes in the given list.
-def activate_all_cameras_processes(cameras_processes):
+def activate_all_cameras_processes(processes):
     """
     Activates all processes in the given list.
 
@@ -32,17 +32,19 @@ def activate_all_cameras_processes(cameras_processes):
         - processes (list): List of multiprocessing.Process objects.
 
     Returns:
-        None
+        dict: Status and message.
     """
-    for process in cameras_processes:
-        try:
+    try:
+        for process in processes:
             process.start()
-        except Exception as e:
-            logger.error(f"Error activating process: {e}")
+        return {"status": "success", "message": "Activated all cameras"}, 200
+    except Exception as e:
+        logger.error(f"Error activating all cameras: {e}")
+        return {"status": "error", "message": f"Error activating all cameras: {e}"}, 500
 
 
 # Closes all processes in the given list.
-def close_all_cameras_processes(cameras_processes):
+def close_all_cameras_processes(processes):
     """
     Closes all processes in the given list.
 
@@ -52,18 +54,20 @@ def close_all_cameras_processes(cameras_processes):
         - processes (list): List of multiprocessing.Process objects.
 
     Returns:
-        None
+        dict: Status and message.
     """
-    for process in cameras_processes:
-        try:
+    try:
+        for process in processes:
             process.terminate()
             process.join()
-        except Exception as e:
-            logger.error(f"Error closing process: {e}")
+        return {"status": "success", "message": "Closed all cameras"}, 200
+    except Exception as e:
+        logger.error(f"Error closing all cameras: {e}")
+        return {"status": "error", "message": f"Error closing all cameras: {e}"}, 500
 
 
 # Activates the process at the specified index in the given list.
-def activate_camera_process_by_index(cameras_processes, index):
+def activate_camera_process_by_index(processes, index):
     """
     Activates the process at the specified index in the given list.
 
@@ -71,20 +75,23 @@ def activate_camera_process_by_index(cameras_processes, index):
         - processes (list): List of multiprocessing.Process objects.
         - index (int): Index of the process to activate.
 
-    Properly handles errors by capturing the error and logging it.
-
     Returns:
-        None
+        dict: Status and message.
     """
     try:
-        process = cameras_processes[index]
+        process = processes[index]
         process.start()
+        return {"status": "success", "message": f"Activated camera at index {index}"}, 200
+    except IndexError:
+        logger.error(f"Index {index} is out of range.")
+        return {"status": "error", "message": f"Index {index} is out of range."}, 400
     except Exception as e:
-        logger.error(f"Error activating process at index {index}: {e}")
+        logger.error(f"Error activating camera at index {index}: {e}")
+        return {"status": "error", "message": f"Error activating camera at index {index}: {e}"}, 500
 
 
 # Closes the process at the specified index in the given list.
-def close_camera_process_by_index(cameras_processes, index):
+def close_camera_process_by_index(processes, index):
     """
     Closes the process at the specified index in the given list.
 
@@ -92,14 +99,18 @@ def close_camera_process_by_index(cameras_processes, index):
         - processes (list): List of multiprocessing.Process objects.
         - index (int): Index of the process to close.
 
-    Properly handles errors by capturing the error and logging it.
-
     Returns:
-        None
+        dict: Status and message.
     """
     try:
-        process = cameras_processes[index]
+        process = processes[index]
         process.terminate()
         process.join()
+        return {"status": "success", "message": f"Closed camera at index {index}"}, 200
+    except IndexError:
+        logger.error(f"Index {index} is out of range.")
+        return {"status": "error", "message": f"Index {index} is out of range."}, 400
     except Exception as e:
-        logger.error(f"Error closing process at index {index}: {e}")
+        logger.error(f"Error closing camera at index {index}: {e}")
+        return {"status": "error", "message": f"Error closing camera at index {index}: {e}"}, 500
+

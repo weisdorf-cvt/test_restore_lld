@@ -25,6 +25,7 @@ from processes import monitor_threads, start_threads, stop_threads, listen_to_s3
 from docker_functions import check_and_start_docker_container
 from pythonic_sender.cpp_functions import check_and_launch_cpp_program
 from threads import update_connection_status_thread, start_flask_app_thread, create_s3_connection_thread, send_periodic_message_thread, receive_messages, check_and_launch_cpp_program_thread, run_async_function
+from opening_the_cameras import activate_all_cameras_processes, close_all_cameras_processes, activate_camera_process_by_index, close_camera_process_by_index
 
 # Global flag to indicate threads should stop
 stop_threads_flag = False
@@ -57,6 +58,9 @@ s3_client = None
 
 # Your s3 object key
 s3_object_key = 'server_health_info.json'  # You can adjust the object key as needed
+
+# Declare cameras_processes as a global variable
+cameras_processes = []
 
 # Sends a POST request to a specified endpoint with the computer's IP address.
 def send_IP_to_cloud(action, url):
@@ -204,6 +208,71 @@ def run_cpp_output():
     # subprocess.Popen(['../build/main', 'decklink', '0'])
     check_and_launch_cpp_program_thread()
     return jsonify({'message': 'C++ output file launched'}), 200
+
+# Endpoint to activate all camera processes
+@app.route('/activate_all_cameras', methods=['POST'])
+def activate_all_cameras_endpoint():
+    """
+    Activates all camera processes.
+
+    Activates all camera processes using the 'activate_all_cameras_processes' function.
+    Handles errors and logs messages accordingly.
+
+    Returns:
+        JSON: A JSON response containing the status and message.
+    """
+    return activate_all_cameras_processes(cameras_processes)
+
+
+# Endpoint to close all camera processes
+@app.route('/close_all_cameras', methods=['POST'])
+def close_all_cameras_endpoint():
+    """
+    Closes all camera processes.
+
+    Closes all camera processes using the 'close_all_cameras_processes' function.
+    Handles errors and logs messages accordingly.
+
+    Returns:
+        JSON: A JSON response containing the status and message.
+    """
+    return close_all_cameras_processes(cameras_processes)
+
+
+# Endpoint to activate a camera process by index
+@app.route('/activate_camera/<int:index>', methods=['POST'])
+def activate_camera_by_index_endpoint(index):
+    """
+    Activates a camera process by index.
+
+    Activates the camera process at the specified index using the 'activate_camera_process_by_index' function.
+    Handles errors and logs messages accordingly.
+
+    Parameters:
+        - index (int): Index of the camera process.
+
+    Returns:
+        JSON: A JSON response containing the status and message.
+    """
+    return activate_camera_process_by_index(cameras_processes, index)
+
+
+# Endpoint to close a camera process by index
+@app.route('/close_camera/<int:index>', methods=['POST'])
+def close_camera_by_index_endpoint(index):
+    """
+    Closes a camera process by index.
+
+    Closes the camera process at the specified index using the 'close_camera_process_by_index' function.
+    Handles errors and logs messages accordingly.
+
+    Parameters:
+        - index (int): Index of the camera process.
+
+    Returns:
+        JSON: A JSON response containing the status and message.
+    """
+    return close_camera_process_by_index(cameras_processes, index)
 
 
 # Send results to a cloud endpoint.

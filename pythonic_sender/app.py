@@ -23,6 +23,7 @@ from process_cameras import create_processes
 # Import the functions from the files
 from processes import monitor_threads, start_threads, stop_threads, listen_to_s3_events
 from docker_functions import check_and_start_docker_container
+from pythonic_sender.cpp_functions import check_and_launch_cpp_program
 from threads import update_connection_status_thread, start_flask_app_thread, create_s3_connection_thread, send_periodic_message_thread, receive_messages, check_and_launch_cpp_program_thread, run_async_function
 
 # Global flag to indicate threads should stop
@@ -354,15 +355,30 @@ def main():
         monitor_process = multiprocessing.Process(target=monitor_threads, args=(threads, start_event, queue))
         monitor_process.start()
 
-        processes = create_processes()
+        # A list of processes to open the cameras
+        cameras_processes = []
 
-        # Run the processes
-        for process in processes:
-            process.start()
+        # Process for activating camera number 0
+        camera_opening_process_0 = multiprocessing.Process(target=check_and_launch_cpp_program, args=(0,))
+        cameras_processes.append(camera_opening_process_0)
 
-        # Optionally, you can wait for the processes to finish
-        for process in processes:
-            process.join()
+        # Process for activating camera number 1
+        camera_opening_process_1 = multiprocessing.Process(target=check_and_launch_cpp_program, args=(1,))
+        cameras_processes.append(camera_opening_process_1)
+
+        # Process for activating camera number 2
+        camera_opening_process_2 = multiprocessing.Process(target=check_and_launch_cpp_program, args=(2,))
+        cameras_processes.append(camera_opening_process_2)
+
+        # processes = create_processes()
+
+        # # Run the processes
+        # for process in processes:
+        #     process.start()
+
+        # # Optionally, you can wait for the processes to finish
+        # for process in processes:
+        #     process.join()
 
         # Start the process to listen to S3 events
         # listen_to_s3_events_process = multiprocessing.Process(target=listen_to_s3_events, args=(s3_client, threads, start_event, queue))

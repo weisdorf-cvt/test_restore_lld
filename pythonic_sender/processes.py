@@ -17,9 +17,10 @@ def monitor_threads(threads, start_event, queue):
         start_event (multiprocessing.Event): Event to wait for threads to be started.
         queue (multiprocessing.Queue): Queue to wait for threads to be started.
     """
-    queue.get()  # Wait for the signal that threads have been started
-    start_event.wait()  # Wait for threads to be started
     try:
+        queue.get()  # Wait for the signal that threads have been started
+        start_event.wait()  # Wait for threads to be started
+
         while True:
             for thread in threads:
                 if not thread.is_alive():
@@ -31,7 +32,13 @@ def monitor_threads(threads, start_event, queue):
                         logger.info(f"Thread {thread.name} restarted successfully.")
                     except Exception as e:
                         logger.error(f"Error restarting thread {thread.name}: {e}")
+
             time.sleep(100)
+
+    except KeyboardInterrupt:
+        # Handle KeyboardInterrupt (Ctrl+C) to perform cleanup before exiting
+        logger.info("Received KeyboardInterrupt. Performing cleanup...")
+        # You may need to add additional cleanup logic here if necessary
     except Exception as e:
         logger.error(f"Error monitoring threads: {e}")
 

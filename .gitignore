@@ -4,6 +4,9 @@ config.conf
 # Ignore log files
 *.log
 
+# Ignore .pyc files
+*.pyc
+
 # Ignore conf files
 *.conf
 

@@ -62,6 +62,7 @@ s3_object_key = 'server_health_info.json'  # You can adjust the object key as ne
 # Declare cameras_processes as a global variable
 cameras_processes = []
 
+
 # Sends a POST request to a specified endpoint with the computer's IP address.
 def send_IP_to_cloud(action, url):
     """
@@ -100,6 +101,7 @@ def send_IP_to_cloud(action, url):
     except requests.exceptions.RequestException as req_err:
         return f"Error sending request to {url}: {req_err}"
 
+
 # Read configuration values from a configuration file.
 def read_config(file_path):
     """
@@ -119,6 +121,7 @@ def read_config(file_path):
 
     return config
 
+
 # Handles incoming POST requests to the '/control' endpoint.
 @app.route('/control', methods=['POST'])
 def control():
@@ -136,6 +139,7 @@ def control():
         return jsonify({'result': result})
     else:
         return jsonify({'error': 'Invalid request'})
+
 
 # Endpoint to get detailed system information
 @app.route('/system-info', methods=['GET'])
@@ -208,6 +212,7 @@ def run_cpp_output():
     # subprocess.Popen(['../build/main', 'decklink', '0'])
     check_and_launch_cpp_program_thread()
     return jsonify({'message': 'C++ output file launched'}), 200
+
 
 # Endpoint to activate all camera processes
 @app.route('/activate_all_cameras', methods=['POST'])
@@ -489,7 +494,6 @@ def main():
         logger.info("Script exiting.")
 
         
-
 # Use the if __name__ == "__main__" block to run the script
 if __name__ == "__main__":
     # asyncio.run(main())

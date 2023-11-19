@@ -1,5 +1,5 @@
 import asyncio
-from io import BytesIO
+from io import BytesIO # Explain where it used ?? 
 import json
 import multiprocessing
 import threading
@@ -27,12 +27,22 @@ from cpp_functions import check_and_launch_cpp_program
 from threads import update_connection_status_thread, start_flask_app_thread, create_s3_connection_thread, send_periodic_message_thread, receive_messages, check_and_launch_cpp_program_thread, run_async_function
 from opening_the_cameras import activate_all_cameras_processes, close_all_cameras_processes, activate_camera_process_by_index, close_camera_process_by_index
 
+
+
+'''
+@Review:Ben
+------------
+multiple imports. check you import b3 and more libraries  inside other .py files 
+read about how to avoid it. 
+'''
+
 # Global flag to indicate threads should stop
 stop_threads_flag = False
 
 # Configure logging
 log_file = './server_logs.log'
 print(f"Log file path: {log_file}")  # Add this line for debugging
+
 
 # Check if the log file exists, and if so, delete its contents
 if os.path.exists(log_file):
@@ -53,14 +63,31 @@ app = Flask(__name__)
 # Variable to track connection status
 connection_status = False
 
+
+'''
+@Review:Ben
+------------
+We load the Key from the Env Variable. 
+Consider a logic that will load the requested Keys/token before usage. 
+'''
 # Global variable to store the `s3_client`
 s3_client = None
 
 # Your s3 object key
 s3_object_key = 'server_health_info.json'  # You can adjust the object key as needed
 
+
+
+'''
+@Review:Ben
+------------
+This variable is repeating itself inside main. If you will use function to init is the use global. 
+if you want it to be inside main then delete here. read line ~482
+'''
 # Declare cameras_processes as a global variable
 cameras_processes = []
+
+
 
 
 # Sends a POST request to a specified endpoint with the computer's IP address.
@@ -102,6 +129,15 @@ def send_IP_to_cloud(action, url):
         return f"Error sending request to {url}: {req_err}"
 
 
+
+
+
+'''
+@Review:Ben
+------------
+need to include the s3 initialization 
+'''
+
 # Read configuration values from a configuration file.
 def read_config(file_path):
     """
@@ -122,6 +158,9 @@ def read_config(file_path):
     return config
 
 
+
+
+
 # Handles incoming POST requests to the '/control' endpoint.
 @app.route('/control', methods=['POST'])
 def control():
@@ -139,6 +178,7 @@ def control():
         return jsonify({'result': result})
     else:
         return jsonify({'error': 'Invalid request'})
+
 
 
 # Endpoint to get detailed system information
@@ -183,7 +223,12 @@ def system_info():
         # Add more details as needed
     })
 
-
+'''
+@Review:Ben
+------------
+Check inside docker_functions.py 
+And fix message. 
+'''
 # Route to run the Docker container
 @app.route('/run_docker_container', methods=['POST'])
 def run_docker_container():
@@ -196,14 +241,21 @@ def run_docker_container():
     # Run the docker container
     # subprocess.Popen(['../build/main', 'decklink', '0'])
     check_and_start_docker_container()
+    #REVIEW---------TOFIX----- its docker not C++
     return jsonify({'message': 'C++ output file launched'}), 200
 
 
+
+'''
+@Review:Ben
+------------
+To remove
+'''
 # Route to run the C++ output file
 @app.route('/run_cpp_output', methods=['POST'])
 def run_cpp_output():
     """
-    Endpoint to run the C++ output file.
+    Endpoint to run the C++ output file [Main file of the project].
 
     Returns:
         tuple: A tuple containing a JSON response and HTTP status code.
@@ -212,6 +264,7 @@ def run_cpp_output():
     # subprocess.Popen(['../build/main', 'decklink', '0'])
     check_and_launch_cpp_program_thread()
     return jsonify({'message': 'C++ output file launched'}), 200
+
 
 
 # Endpoint to activate all camera processes
@@ -350,10 +403,20 @@ def main():
         config_path = "~/Projects/Dodrio-local-server/Dodrio-local-server/pythonic_sender/config.conf"
         expanded_path = os.path.abspath(os.path.expanduser(config_path))
         print("Absolute path to config file:", expanded_path)
-
+        '''
+        @Review:Ben
+        ------------
+        Why loading the config in the main and not at the start of the program ? 
+        It is needed to rethink about how we implement the Configuration loading. 
+        Considering cloud configuration and the Jetson configuration. 
+        i would implement the loading inside function and it will return dict with the configurations
+        sys_conf = load_configuration()
+        sys_conf["aws_something"] == "somthing"
+        sys_conf["rabbitmq_username"] == "username"
+        etc...
+        '''
         # Read the configuration
         config = read_config(expanded_path)
-
         # Access configuration values
         aws_access_key_id = config.get('Credentials', 'AWS_ACCESS_KEY_ID')
         aws_secret_access_key = config.get('Credentials', 'AWS_SECRET_ACCESS_KEY')
@@ -383,9 +446,21 @@ def main():
         success, message = check_and_start_docker_container()
         logger.info(f"Success: {success}, Message: {message}")
         
+        '''
+        @Review:Ben
+        ------------
+        same as camera process.
+        is it need to be global ? 
+        why are threads.append used like that ? 
+        its not clear code. 
+        use function/classes  to init the threads. 
+        in main i would expect to see something like init_threads()
+        that will setup all of the necessary  threads and if i want to dive inside the code i would see what going on.
+        because from what i see right now its a repeating pattern.
+        '''
         # List of threads
-        threads = []
-
+        threads = []    
+        
          # Add thread for checking internet connection
         internet_check_thread = threading.Thread(target=update_connection_status_thread, daemon=True, name="Internet-Check")
         threads.append(internet_check_thread)
@@ -429,6 +504,12 @@ def main():
         monitor_process = multiprocessing.Process(target=monitor_threads, args=(threads, start_event, queue))
         monitor_process.start()
 
+        '''
+        @Review:Ben
+        ------------
+        The cameras need to be inited inside function not inside the main for clear code. 
+        something like init_cameras(cameras_processes)... 
+        '''
         # A list of processes to open the cameras
         cameras_processes = []
 

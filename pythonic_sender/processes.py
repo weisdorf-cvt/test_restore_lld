@@ -61,7 +61,6 @@ def start_threads(threads, start_event, queue):
     except Exception as e:
         logger.error(f"Error starting threads: {e}")
 
-
 # Function to stop threads
 def stop_threads(threads):
     """
@@ -76,13 +75,13 @@ def stop_threads(threads):
     try:
         # Wait for each thread to finish
         for thread in threads:
-            thread.join()
-            logger.info(f"Thread {thread.name} has stopped.")
+            if thread.is_alive():
+                thread.join()
+                logger.info(f"Thread {thread.name} has stopped.")
+            else:
+                logger.warning(f"Thread {thread.name} is not alive. Skipping join.")
     except Exception as e:
         logger.error(f"Error stopping threads: {e}")
-
-
-# Assuming you have created an S3 client instance named s3_client
 
 # Listens to S3 events and activates threads based on the events.
 def listen_to_s3_events(s3_client, threads, start_event, queue):

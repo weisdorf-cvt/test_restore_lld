@@ -226,9 +226,12 @@ def send_periodic_message_thread(s3_client, cloud_endpoint, device_id, s3_bucket
             traceback.print_exc()
             logger.error(f"An error occurred: {e}")
 
-
+'''
+@Review:Ben
+------------
+(Need to be deleted)?
+'''
 ########### thread5 ###########
-
 def check_and_launch_cpp_program_thread():
     """
     Function to check and launch the C++ program in a separate thread.

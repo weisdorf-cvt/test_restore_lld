@@ -82,6 +82,12 @@ def stop_threads(threads):
                 logger.warning(f"Thread {thread.name} is not alive. Skipping join.")
     except Exception as e:
         logger.error(f"Error stopping threads: {e}")
+'''
+@Review:Ben
+------------
+We probably will not use S3 to communicate between the cloud and The jetson.   
+we will use some MTQQ to control and use. using IoT core. 
+'''
 
 # Listens to S3 events and activates threads based on the events.
 def listen_to_s3_events(s3_client, threads, start_event, queue):

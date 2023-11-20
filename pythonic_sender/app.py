@@ -323,6 +323,51 @@ def send_results_to_cloud(results, s3_client, cloud_endpoint):
         # Handle the error as needed
 
 
+# Run the activation of camera processes.
+def run_camera_activation():
+    """
+    Run the activation of camera processes.
+
+    Creates camera processes, activates them, and captures any errors during the activation.
+
+    Returns:
+        Tuple[int, int]: A tuple containing the result (0 for success, 1 for failure) and the status code.
+    """
+    # A list of processes to open the cameras
+    cameras_processes = []
+
+    # Process for activating camera number 0
+    camera_opening_process_0 = multiprocessing.Process(target=check_and_launch_cpp_program, args=(0,))
+    cameras_processes.append(camera_opening_process_0)
+
+    # Process for activating camera number 1
+    camera_opening_process_1 = multiprocessing.Process(target=check_and_launch_cpp_program, args=(1,))
+    cameras_processes.append(camera_opening_process_1)
+
+    # Process for activating camera number 2
+    camera_opening_process_2 = multiprocessing.Process(target=check_and_launch_cpp_program, args=(2,))
+    cameras_processes.append(camera_opening_process_2)
+
+    try:
+        # Activates all camera processes.
+        result, status_code = activate_all_cameras_processes(cameras_processes)
+
+        logger.info("result: %s", result)
+
+        # Check the status code and take further actions
+        if status_code == 200:
+            logger.info("Activation was successful.")
+        else:
+            logger.error("Error occurred during activation.")
+
+    except Exception as e:
+        # Handle any other exceptions that might occur
+        logger.error(f"Error: {e}")
+
+    return result, status_code
+
+
+
 # Worker thread function.
 def worker_thread(thread_name):
     """
@@ -455,42 +500,14 @@ def main():
         monitor_process = multiprocessing.Process(target=monitor_threads, args=(threads, start_event, queue))
         monitor_process.start()
 
-        '''
-        @Review:Ben
-        ------------
-        The cameras need to be inited inside function not inside the main for clear code. 
-        something like init_cameras(cameras_processes)... 
-        '''
-        # A list of processes to open the cameras
-        global cameras_processes
+        # Run the activation of camera processes.
+        result, status_code = run_camera_activation()
 
-        # Process for activating camera number 0
-        camera_opening_process_0 = multiprocessing.Process(target=check_and_launch_cpp_program, args=(0,))
-        cameras_processes.append(camera_opening_process_0)
-
-        # Process for activating camera number 1
-        camera_opening_process_1 = multiprocessing.Process(target=check_and_launch_cpp_program, args=(1,))
-        cameras_processes.append(camera_opening_process_1)
-
-        # Process for activating camera number 2
-        camera_opening_process_2 = multiprocessing.Process(target=check_and_launch_cpp_program, args=(2,))
-        cameras_processes.append(camera_opening_process_2)
-
-        try: 
-            # Activates all camera processes.
-            result, status_code = activate_all_cameras_processes(cameras_processes)
-
-            logger.info("result: ", result)
-
-            # Check the status code and take further actions
-            if status_code == 200:
-                logger.info("Activation was successful.")
-            else:
-                logger.error("Error occurred during activation.")
-
-        except Exception as e:
-            # Handle any other exceptions that might occur
-            logger.error(f"Error: {e}")
+        # Check the status code and take further actions
+        if status_code == 200:
+            logger.info("Activation was successful: %s", result)
+        else:
+            logger.error("Error occurred during activation: %s", result)
 
         # Start the process to listen to S3 events
         # listen_to_s3_events_process = multiprocessing.Process(target=listen_to_s3_events, args=(s3_client, threads, start_event, queue))

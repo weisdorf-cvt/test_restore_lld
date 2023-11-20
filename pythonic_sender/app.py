@@ -1,5 +1,3 @@
-import asyncio
-from io import BytesIO # Explain where it used ?? 
 import json
 import multiprocessing
 import threading
@@ -9,7 +7,6 @@ import logging
 import psutil
 import requests
 import boto3
-import subprocess
 import configparser
 import os
 from flask import Flask, request, jsonify
@@ -18,7 +15,6 @@ from botocore.exceptions import NoCredentialsError
 from concurrent_log_handler import ConcurrentRotatingFileHandler
 from botocore.exceptions import NoCredentialsError
 from requests.exceptions import RequestException, ConnectionError
-from process_cameras import create_processes
 
 # Import the functions from the files
 from processes import monitor_threads, start_threads, stop_threads, listen_to_s3_events
@@ -27,14 +23,6 @@ from cpp_functions import check_and_launch_cpp_program
 from threads import update_connection_status_thread, start_flask_app_thread, create_s3_connection_thread, send_periodic_message_thread, receive_messages, check_and_launch_cpp_program_thread, run_async_function
 from opening_the_cameras import activate_all_cameras_processes, close_all_cameras_processes, activate_camera_process_by_index, close_camera_process_by_index
 
-
-
-'''
-@Review:Ben
-------------
-multiple imports. check you import b3 and more libraries  inside other .py files 
-read about how to avoid it. 
-'''
 
 # Global flag to indicate threads should stop
 stop_threads_flag = False
@@ -76,18 +64,11 @@ s3_client = None
 # Your s3 object key
 s3_object_key = 'server_health_info.json'  # You can adjust the object key as needed
 
+# Declare threads as a global variable
+threads = []
 
-
-'''
-@Review:Ben
-------------
-This variable is repeating itself inside main. If you will use function to init is the use global. 
-if you want it to be inside main then delete here. read line ~482
-'''
 # Declare cameras_processes as a global variable
 cameras_processes = []
-
-
 
 
 # Sends a POST request to a specified endpoint with the computer's IP address.
@@ -128,10 +109,6 @@ def send_IP_to_cloud(action, url):
     except requests.exceptions.RequestException as req_err:
         return f"Error sending request to {url}: {req_err}"
 
-
-
-
-
 '''
 @Review:Ben
 ------------
@@ -158,9 +135,6 @@ def read_config(file_path):
     return config
 
 
-
-
-
 # Handles incoming POST requests to the '/control' endpoint.
 @app.route('/control', methods=['POST'])
 def control():
@@ -178,7 +152,6 @@ def control():
         return jsonify({'result': result})
     else:
         return jsonify({'error': 'Invalid request'})
-
 
 
 # Endpoint to get detailed system information
@@ -243,28 +216,6 @@ def run_docker_container():
     check_and_start_docker_container()
     #REVIEW---------TOFIX----- its docker not C++
     return jsonify({'message': 'C++ output file launched'}), 200
-
-
-
-'''
-@Review:Ben
-------------
-To remove
-'''
-# Route to run the C++ output file
-@app.route('/run_cpp_output', methods=['POST'])
-def run_cpp_output():
-    """
-    Endpoint to run the C++ output file [Main file of the project].
-
-    Returns:
-        tuple: A tuple containing a JSON response and HTTP status code.
-    """
-    # Run the C++ output file
-    # subprocess.Popen(['../build/main', 'decklink', '0'])
-    check_and_launch_cpp_program_thread()
-    return jsonify({'message': 'C++ output file launched'}), 200
-
 
 
 # Endpoint to activate all camera processes
@@ -459,7 +410,7 @@ def main():
         because from what i see right now its a repeating pattern.
         '''
         # List of threads
-        threads = []    
+        global threads    
         
          # Add thread for checking internet connection
         internet_check_thread = threading.Thread(target=update_connection_status_thread, daemon=True, name="Internet-Check")
@@ -511,7 +462,7 @@ def main():
         something like init_cameras(cameras_processes)... 
         '''
         # A list of processes to open the cameras
-        cameras_processes = []
+        global cameras_processes
 
         # Process for activating camera number 0
         camera_opening_process_0 = multiprocessing.Process(target=check_and_launch_cpp_program, args=(0,))
@@ -577,5 +528,4 @@ def main():
         
 # Use the if __name__ == "__main__" block to run the script
 if __name__ == "__main__":
-    # asyncio.run(main())
     main()

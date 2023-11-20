@@ -124,15 +124,33 @@ def read_config(file_path):
         - file_path (str): The path to the configuration file. Default is 'config.conf'.
 
     Returns:
-        - configparser.ConfigParser: A ConfigParser object containing the configuration values.
+        dict: A dictionary containing the configuration values.
     """
-    config = configparser.ConfigParser()
-    config.read(file_path)
+    try:
+        config = configparser.ConfigParser()
+        config.read(file_path)
 
-    # Print available sections for debugging
-    print("Available Sections:", config.sections())
+        # Extract configuration values into a dictionary
+        sys_conf = {
+            "aws_access_key_id": config.get('Credentials', 'AWS_ACCESS_KEY_ID'),
+            "aws_secret_access_key": config.get('Credentials', 'AWS_SECRET_ACCESS_KEY'),
+            "region_name": config.get('Credentials', 'AWS_REGION'),
+            "s3_bucket_name": config.get('Credentials','S3_BUCKET_NAME'),
+            "device_id": config.get('Credentials','DEVICE_ID'),
+            "cloud_endpoint": config.get('Credentials','CLOUD_ENDPOINT'),
+            "rabbitmq_host": config.get('Credentials','RABBITMQ_HOST'),
+            "rabbitmq_port": config.get('Credentials','RABBITMQ_PORT'),
+            "rabbitmq_username": config.get('Credentials','RABBITMQ_USERNAME'),
+            "rabbitmq_password": config.get('Credentials','RABBITMQ_PASSWORD'),
+            # Add more configuration values as needed
+        }
 
-    return config
+        return {"status": "success", "config": sys_conf}
+
+    except Exception as e:
+        error_message = f"Failed to read configuration: {e}"
+        logger.error(error_message)
+        return {"status": "error", "message": error_message}
 
 
 # Handles incoming POST requests to the '/control' endpoint.
@@ -440,40 +458,34 @@ def main():
     monitor_process = None
     receive_messages_thread = None  
 
-    try:
+    config_path = "~/Projects/Dodrio-local-server/Dodrio-local-server/pythonic_sender/config.conf"
+    expanded_path = os.path.abspath(os.path.expanduser(config_path))
+    print("Absolute path to config file:", expanded_path)
 
-        config_path = "~/Projects/Dodrio-local-server/Dodrio-local-server/pythonic_sender/config.conf"
-        expanded_path = os.path.abspath(os.path.expanduser(config_path))
-        print("Absolute path to config file:", expanded_path)
-        '''
-        @Review:Ben
-        ------------
-        Why loading the config in the main and not at the start of the program ? 
-        It is needed to rethink about how we implement the Configuration loading. 
-        Considering cloud configuration and the Jetson configuration. 
-        i would implement the loading inside function and it will return dict with the configurations
-        sys_conf = load_configuration()
-        sys_conf["aws_something"] == "somthing"
-        sys_conf["rabbitmq_username"] == "username"
-        etc...
-        '''
-        # Read the configuration
-        config = read_config(expanded_path)
+    result = read_config(expanded_path)
+
+    if result["status"] == "success":
+        sys_conf = result["config"]
         # Access configuration values
-        aws_access_key_id = config.get('Credentials', 'AWS_ACCESS_KEY_ID')
-        aws_secret_access_key = config.get('Credentials', 'AWS_SECRET_ACCESS_KEY')
-        region_name = config.get('Credentials', 'AWS_REGION')
-        s3_bucket_name = config.get('Credentials','S3_BUCKET_NAME')
-        device_id = config.get('Credentials','DEVICE_ID')
-        cloud_endpoint = config.get('Credentials','CLOUD_ENDPOINT')
-        logger.info(cloud_endpoint)
-        rabbitmq_host = config.get('Credentials','RABBITMQ_HOST')
-        rabbitmq_port = config.get('Credentials','RABBITMQ_PORT')
-        rabbitmq_username = config.get('Credentials','RABBITMQ_USERNAME')
-        rabbitmq_password = config.get('Credentials','RABBITMQ_PASSWORD')
+        aws_access_key_id = sys_conf["aws_access_key_id"]
+        aws_secret_access_key = sys_conf["aws_secret_access_key"]
+        region_name = sys_conf["region_name"]
+        s3_bucket_name = sys_conf["s3_bucket_name"]
+        device_id = sys_conf["device_id"]
+        cloud_endpoint = sys_conf["cloud_endpoint"]
+        rabbitmq_host = sys_conf["rabbitmq_host"]
+        rabbitmq_port = sys_conf["rabbitmq_port"]
+        rabbitmq_username = sys_conf["rabbitmq_username"]
+        rabbitmq_password = sys_conf["rabbitmq_password"]
+        # Access more configuration values as needed
 
-    except Exception as e:
-        logger.error(f"Failed to access values from the configuration: {e}")
+        logger.info(f"AWS Access Key ID: {aws_access_key_id}")
+        logger.info(f"AWS Secret Access Key: {aws_secret_access_key}")
+        # Log more configuration values as needed
+
+    else:
+        # Handle the error
+        logger.error(result["message"])
         # Handle the error as needed, e.g., exit the script or use default values
 
     try:

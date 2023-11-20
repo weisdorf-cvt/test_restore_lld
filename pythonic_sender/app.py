@@ -367,6 +367,52 @@ def run_camera_activation():
     return result, status_code
 
 
+# Initializes and adds threads to the global list.
+def initialize_threads():
+    """
+    Initializes and adds threads to the global list.
+
+    Returns:
+        dict: Status and message.
+    """
+    global threads
+
+    try:
+        # Add thread for checking internet connection
+        internet_check_thread = threading.Thread(target=update_connection_status_thread, daemon=True, name="Internet-Check")
+        threads.append(internet_check_thread)
+
+        # Add Flask thread to the list
+        flask_thread = threading.Thread(target=start_flask_app_thread, daemon=True, args=(app,), name="flask-thread")
+        threads.append(flask_thread)
+
+        # Add thread for creating S3 connection
+        s3_connection_thread = threading.Thread(target=create_s3_connection_thread, daemon=True, args=("your_access_key", "your_secret_key", "your_region"), name="s3-connection-thread")
+        # threads.append(s3_connection_thread)
+
+        # Add thread for sending periodic messages
+        periodic_thread = threading.Thread(target=send_periodic_message_thread, daemon=True, args=(s3_client, cloud_endpoint, device_id, s3_bucket_name, s3_object_key), name="periodic_thread")
+        threads.append(periodic_thread)
+
+        # Add thread for checking and launching the C++ program
+        # cpp_program_thread = threading.Thread(target=check_and_launch_cpp_program_thread, daemon=True, name="Cpp-Program-Thread")
+        # threads.append(cpp_program_thread)
+
+        # Add thread for receive_messages
+        receive_messages_thread = threading.Thread(
+            target=run_async_function,
+            args=(receive_messages, "images", "errors", s3_client, s3_bucket_name, cloud_endpoint),
+            daemon=True,
+            name="receive-messages-thread"
+        )
+        threads.append(receive_messages_thread)
+
+        return {"status": "success", "message": "Initialized all threads"}, 200
+
+    except Exception as e:
+        logger.error(f"Error initializing threads: {e}")
+        return {"status": "error", "message": f"Error initializing threads: {e}"}, 500
+
 
 # Worker thread function.
 def worker_thread(thread_name):
@@ -442,50 +488,15 @@ def main():
         success, message = check_and_start_docker_container()
         logger.info(f"Success: {success}, Message: {message}")
         
-        '''
-        @Review:Ben
-        ------------
-        same as camera process.
-        is it need to be global ? 
-        why are threads.append used like that ? 
-        its not clear code. 
-        use function/classes  to init the threads. 
-        in main i would expect to see something like init_threads()
-        that will setup all of the necessary  threads and if i want to dive inside the code i would see what going on.
-        because from what i see right now its a repeating pattern.
-        '''
-        # List of threads
-        global threads    
+        # Initializes and adds threads to the global list.
+        result, status_code = initialize_threads()
+
+        # Check the status code and take further actions
+        if status_code == 200:
+            logger.info("Initialization of threads was successful: %s", result)
+        else:
+            logger.error("Error occurred during thread initialization: %s", result)
         
-         # Add thread for checking internet connection
-        internet_check_thread = threading.Thread(target=update_connection_status_thread, daemon=True, name="Internet-Check")
-        threads.append(internet_check_thread)
-
-        # Add Flask thread to the list
-        flask_thread = threading.Thread(target=start_flask_app_thread, daemon=True, args=(app,), name="flask-thread")
-        threads.append(flask_thread)
-
-        # Add thread for creating S3 connection
-        s3_connection_thread = threading.Thread(target=create_s3_connection_thread, daemon=True, args=("your_access_key", "your_secret_key", "your_region"), name="s3-connection-thread")
-        # threads.append(s3_connection_thread)
-
-        # Add thread forfor sending periodic messages
-        periodic_thread = threading.Thread(target=send_periodic_message_thread, daemon=True, args=(s3_client, cloud_endpoint, device_id, s3_bucket_name, s3_object_key), name="periodic_thread")
-        threads.append(periodic_thread)
-
-        # Add thread for checking and launching the C++ program
-        # cpp_program_thread = threading.Thread(target=check_and_launch_cpp_program_thread, daemon=True, name="Cpp-Program-Thread")
-        # threads.append(cpp_program_thread)
-
-        # Add thread for receive_messages
-        receive_messages_thread = threading.Thread(
-            target=run_async_function,
-            args=(receive_messages, "images", "errors", s3_client, s3_bucket_name, cloud_endpoint),
-            daemon=True,
-            name="receive-messages-thread"
-        )        
-        threads.append(receive_messages_thread)
-
         # Create an event to signal when threads have been started
         start_event = multiprocessing.Event()
 

@@ -342,7 +342,11 @@ def send_results_to_cloud(results, s3_client, cloud_endpoint):
         logger.error(f"Error uploading results to AWS S3: {e}")
         # Handle the error as needed
 
-
+'''
+@Review:Ben
+------------
+Read in the next function the review and then come back to here 
+'''
 # Run the activation of camera processes.
 def run_camera_activation():
     """
@@ -386,7 +390,23 @@ def run_camera_activation():
 
     return result, status_code
 
+'''
+@Review:Ben
+------------
+not bad:
+periodic_thread = threading.Thread(target=send_periodic_message_thread, daemon=True, args=(s3_client, cloud_endpoint, device_id, s3_bucket_name, s3_object_key), name="periodic_thread")
+threads.append(periodic_thread)
 
+can be better:
+threads.append(threading.Thread(target=send_periodic_message_thread, daemon=True, args=(s3_client, cloud_endpoint, device_id, s3_bucket_name, s3_object_key), name="periodic_thread"))
+
+explenation:
+I understand that you assing a varibale to make it clear to the person that will read the code and it will be clear to him
+but if he read the code there is a name for the thread. Like periodic_thread in thread.Thead(... name="Avi Zarmin Thread" )
+And we can diractrly append it to the dictonary and avoid assing extra variable in the funtion 
+
+go back the the function before
+'''
 # Initializes and adds threads to the global list.
 def initialize_threads():
     """
@@ -418,6 +438,7 @@ def initialize_threads():
         # Add thread for sending periodic messages
         periodic_thread = threading.Thread(target=send_periodic_message_thread, daemon=True, args=(s3_client, cloud_endpoint, device_id, s3_bucket_name, s3_object_key), name="periodic_thread")
         threads.append(periodic_thread)
+        
 
         # Add thread for checking and launching the C++ program
         # cpp_program_thread = threading.Thread(target=check_and_launch_cpp_program_thread, daemon=True, name="Cpp-Program-Thread")
@@ -454,7 +475,37 @@ def worker_thread(thread_name):
     except Exception as e:
         logger.error(f"Thread {thread_name} encountered an error: {e}")
 
+'''
+@Review:Ben
+------------
+same like before.. you can use dictonaty if you want it to be more clear to you like we did with sys conf. 
+example for that:
+processes = {}
 
+# Create processes and store them in the 'processes' dictionary
+processes["start_process"] = multiprocessing.Process(target=start_threads, args=(threads, start_event, queue))
+processes["monitor_process"] = multiprocessing.Process(target=monitor_threads, args=(threads, start_event, queue))
+
+# Start processes using the dictionary
+for name, process in processes.items():
+    process.start()
+
+# ...
+
+# Terminate processes using the dictionary
+for name, process in processes.items():
+    process.terminate()
+
+now about this:
+cloud_endpoint = sys_conf["cloud_endpoint"]
+result_message = send_IP_to_cloud(action_to_send, cloud_endpoint)
+
+its can be this:
+result_message = send_IP_to_cloud(action_to_send, sys_conf["cloud_endpoint"])
+
+we load it to sys_conf because of that. its provide interface 
+to use the configurations.
+'''
 # Main function to run the program.
 def main():
     """

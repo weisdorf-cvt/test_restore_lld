@@ -51,6 +51,8 @@ app = Flask(__name__)
 # Variable to track connection status
 connection_status = False
 
+# Declare the global variable here
+sys_conf = None
 
 '''
 @Review:Ben
@@ -352,7 +354,7 @@ def run_camera_activation():
         Tuple[int, int]: A tuple containing the result (0 for success, 1 for failure) and the status code.
     """
     # A list of processes to open the cameras
-    cameras_processes = []
+    global cameras_processes
 
     # Process for activating camera number 0
     camera_opening_process_0 = multiprocessing.Process(target=check_and_launch_cpp_program, args=(0,))
@@ -394,6 +396,11 @@ def initialize_threads():
         dict: Status and message.
     """
     global threads
+
+   
+    s3_bucket_name = sys_conf["s3_bucket_name"]
+    device_id = sys_conf["device_id"]
+    cloud_endpoint = sys_conf["cloud_endpoint"]
 
     try:
         # Add thread for checking internet connection
@@ -453,6 +460,9 @@ def main():
     """
     Main function to run the program.
     """
+
+    global sys_conf  # Use the global variable
+
     # Declare the variable here
     start_process = None
     monitor_process = None
@@ -466,23 +476,7 @@ def main():
 
     if result["status"] == "success":
         sys_conf = result["config"]
-        # Access configuration values
-        aws_access_key_id = sys_conf["aws_access_key_id"]
-        aws_secret_access_key = sys_conf["aws_secret_access_key"]
-        region_name = sys_conf["region_name"]
-        s3_bucket_name = sys_conf["s3_bucket_name"]
-        device_id = sys_conf["device_id"]
-        cloud_endpoint = sys_conf["cloud_endpoint"]
-        rabbitmq_host = sys_conf["rabbitmq_host"]
-        rabbitmq_port = sys_conf["rabbitmq_port"]
-        rabbitmq_username = sys_conf["rabbitmq_username"]
-        rabbitmq_password = sys_conf["rabbitmq_password"]
-        # Access more configuration values as needed
-
-        logger.info(f"AWS Access Key ID: {aws_access_key_id}")
-        logger.info(f"AWS Secret Access Key: {aws_secret_access_key}")
-        # Log more configuration values as needed
-
+      
     else:
         # Handle the error
         logger.error(result["message"])
@@ -493,6 +487,9 @@ def main():
         # Sends a POST request to a cloud endpoint with the computer's IP address.
         action_to_send = "some_action"
 
+        # Access configuration values
+        cloud_endpoint = sys_conf["cloud_endpoint"]
+        
         result_message = send_IP_to_cloud(action_to_send, cloud_endpoint)
         logger.info(result_message)
 

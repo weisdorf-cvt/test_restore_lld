@@ -56,10 +56,14 @@ def close_all_cameras_processes(processes):
     Returns:
         dict: Status and message.
     """
+    logger.info(processes)
     try:
         for process in processes:
-            process.terminate()
-            process.join()
+            if process is not None:
+                process.terminate()
+                process.join()
+            else:
+                return {"Error closing all cameras"}, 500
         return {"status": "success", "message": "Closed all cameras"}, 200
     except Exception as e:
         logger.error(f"Error closing all cameras: {e}")

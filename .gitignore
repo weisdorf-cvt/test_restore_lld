@@ -4,6 +4,9 @@ config.conf
 # Ignore log files
 *.log
 
+# Ignore .lock files
+*.lock
+
 # Ignore .pyc files
 *.pyc
 

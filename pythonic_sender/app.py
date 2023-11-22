@@ -72,6 +72,17 @@ threads = []
 # Declare cameras_processes as a global variable
 cameras_processes = []
 
+ # Process for activating camera number 0
+camera_opening_process_0 = multiprocessing.Process(target=check_and_launch_cpp_program, args=(0,))
+cameras_processes.append(camera_opening_process_0)
+
+# Process for activating camera number 1
+camera_opening_process_1 = multiprocessing.Process(target=check_and_launch_cpp_program, args=(1,))
+cameras_processes.append(camera_opening_process_1)
+
+# Process for activating camera number 2
+camera_opening_process_2 = multiprocessing.Process(target=check_and_launch_cpp_program, args=(2,))
+cameras_processes.append(camera_opening_process_2)
 
 # Sends a POST request to a specified endpoint with the computer's IP address.
 def send_IP_to_cloud(action, url):
@@ -311,7 +322,7 @@ def send_results_to_cloud(results, s3_client, cloud_endpoint):
 
     Args:
         results (dict): Results to be sent to the cloud.
-        s3_client (boto3.client): An instance of the S3 client.
+        s3_cameras_processesclient (boto3.client): An instance of the S3 client.
         cloud_endpoint: cloud endpoint to send the results
     Raises:
         requests.RequestException: If a request to the cloud fails.
@@ -513,6 +524,7 @@ def main():
     """
 
     global sys_conf  # Use the global variable
+    global cameras_processes
 
     # Declare the variable here
     start_process = None
@@ -571,14 +583,21 @@ def main():
         monitor_process = multiprocessing.Process(target=monitor_threads, args=(threads, start_event, queue))
         monitor_process.start()
 
-        # Run the activation of camera processes.
-        result, status_code = run_camera_activation()
+        try:
+            # Activates all camera processes.
+            result, status_code = activate_all_cameras_processes(cameras_processes)
 
-        # Check the status code and take further actions
-        if status_code == 200:
-            logger.info("Activation was successful: %s", result)
-        else:
-            logger.error("Error occurred during activation: %s", result)
+            logger.info("result: %s", result)
+
+            # Check the status code and take further actions
+            if status_code == 200:
+                logger.info("Activation was successful.")
+            else:
+                logger.error("Error occurred during activation.")
+
+        except Exception as e:
+            # Handle any other exceptions that might occur
+            logger.error(f"Error: {e}")
 
         # Start the process to listen to S3 events
         # listen_to_s3_events_process = multiprocessing.Process(target=listen_to_s3_events, args=(s3_client, threads, start_event, queue))

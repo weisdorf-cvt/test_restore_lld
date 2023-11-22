@@ -47,12 +47,9 @@ def activate_all_cameras_processes(processes):
 def close_all_cameras_processes(processes):
     """
     Closes all processes in the given list.
-
     Properly handles errors by capturing the error and logging it.
-
     Parameters:
         - processes (list): List of multiprocessing.Process objects.
-
     Returns:
         dict: Status and message.
     """
@@ -63,13 +60,13 @@ def close_all_cameras_processes(processes):
                 process.terminate()
                 process.join()
             else:
-                return {"Error closing all cameras"}, 500
+                logger.warning("Attempted to close a NoneType process.")
         return {"status": "success", "message": "Closed all cameras"}, 200
     except Exception as e:
         logger.error(f"Error closing all cameras: {e}")
         return {"status": "error", "message": f"Error closing all cameras: {e}"}, 500
-
-
+    
+    
 # Activates the process at the specified index in the given list.
 def activate_camera_process_by_index(processes, index):
     """

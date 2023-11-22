@@ -72,17 +72,26 @@ threads = []
 # Declare cameras_processes as a global variable
 cameras_processes = []
 
- # Process for activating camera number 0
-camera_opening_process_0 = multiprocessing.Process(target=check_and_launch_cpp_program, args=(0,))
-cameras_processes.append(camera_opening_process_0)
+# Process for activating camera number 0
+try:
+    camera_opening_process_0 = multiprocessing.Process(target=check_and_launch_cpp_program, args=(0,))
+    cameras_processes.append(camera_opening_process_0)
+except Exception as e:
+    logger.error(f"Error creating process for camera 0: {e}")
 
 # Process for activating camera number 1
-camera_opening_process_1 = multiprocessing.Process(target=check_and_launch_cpp_program, args=(1,))
-cameras_processes.append(camera_opening_process_1)
+try:
+    camera_opening_process_1 = multiprocessing.Process(target=check_and_launch_cpp_program, args=(1,))
+    cameras_processes.append(camera_opening_process_1)
+except Exception as e:
+    logger.error(f"Error creating process for camera 1: {e}")
 
 # Process for activating camera number 2
-camera_opening_process_2 = multiprocessing.Process(target=check_and_launch_cpp_program, args=(2,))
-cameras_processes.append(camera_opening_process_2)
+try:
+    camera_opening_process_2 = multiprocessing.Process(target=check_and_launch_cpp_program, args=(2,))
+    cameras_processes.append(camera_opening_process_2)
+except Exception as e:
+    logger.error(f"Error creating process for camera 2: {e}")
 
 # Sends a POST request to a specified endpoint with the computer's IP address.
 def send_IP_to_cloud(action, url):

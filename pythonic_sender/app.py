@@ -20,9 +20,7 @@ from requests.exceptions import RequestException, ConnectionError
 # Import the functions from the files
 from processes import monitor_threads, start_threads, stop_threads, listen_to_s3_events
 from docker_functions import check_and_start_docker_container
-from cpp_functions import check_and_launch_cpp_program
-from threads import update_connection_status_thread, start_flask_app_thread, create_s3_connection_thread, send_periodic_message_thread, receive_messages, check_and_launch_cpp_program_thread, run_async_function
-from opening_the_cameras import activate_all_cameras_processes, close_all_cameras_processes, activate_camera_process_by_index, close_camera_process_by_index
+from threads import update_connection_status_thread, start_flask_app_thread, create_s3_connection_thread, send_periodic_message_thread, receive_messages, run_async_function
 
 
 # Global flag to indicate threads should stop
@@ -346,54 +344,6 @@ def send_results_to_cloud(results, s3_client, cloud_endpoint):
 '''
 @Review:Ben
 ------------
-Read in the next function the review and then come back to here 
-'''
-# Run the activation of camera processes.
-def run_camera_activation():
-    """
-    Run the activation of camera processes.
-
-    Creates camera processes, activates them, and captures any errors during the activation.
-
-    Returns:
-        Tuple[int, int]: A tuple containing the result (0 for success, 1 for failure) and the status code.
-    """
-    # A list of processes to open the cameras
-    global cameras_processes
-
-    # Process for activating camera number 0
-    camera_opening_process_0 = multiprocessing.Process(target=check_and_launch_cpp_program, args=(0,))
-    cameras_processes.append(camera_opening_process_0)
-
-    # Process for activating camera number 1
-    camera_opening_process_1 = multiprocessing.Process(target=check_and_launch_cpp_program, args=(1,))
-    cameras_processes.append(camera_opening_process_1)
-
-    # Process for activating camera number 2
-    camera_opening_process_2 = multiprocessing.Process(target=check_and_launch_cpp_program, args=(2,))
-    cameras_processes.append(camera_opening_process_2)
-
-    try:
-        # Activates all camera processes.
-        result, status_code = activate_all_cameras_processes(cameras_processes)
-
-        logger.info("result: %s", result)
-
-        # Check the status code and take further actions
-        if status_code == 200:
-            logger.info("Activation was successful.")
-        else:
-            logger.error("Error occurred during activation.")
-
-    except Exception as e:
-        # Handle any other exceptions that might occur
-        logger.error(f"Error: {e}")
-
-    return result, status_code
-
-'''
-@Review:Ben
-------------
 not bad:
 periodic_thread = threading.Thread(target=send_periodic_message_thread, daemon=True, args=(s3_client, cloud_endpoint, device_id, s3_bucket_name, s3_object_key), name="periodic_thread")
 threads.append(periodic_thread)
@@ -433,18 +383,13 @@ def initialize_threads():
         threads.append(flask_thread)
 
         # Add thread for creating S3 connection
-        s3_connection_thread = threading.Thread(target=create_s3_connection_thread, daemon=True, args=("your_access_key", "your_secret_key", "your_region"), name="s3-connection-thread")
+        # s3_connection_thread = threading.Thread(target=create_s3_connection_thread, daemon=True, args=("your_access_key", "your_secret_key", "your_region"), name="s3-connection-thread")
         # threads.append(s3_connection_thread)
 
         # Add thread for sending periodic messages
         periodic_thread = threading.Thread(target=send_periodic_message_thread, daemon=True, args=(s3_client, cloud_endpoint, device_id, s3_bucket_name, s3_object_key), name="periodic_thread")
         threads.append(periodic_thread)
         
-
-        # Add thread for checking and launching the C++ program
-        # cpp_program_thread = threading.Thread(target=check_and_launch_cpp_program_thread, daemon=True, name="Cpp-Program-Thread")
-        # threads.append(cpp_program_thread)
-
         # Add thread for receive_messages
         receive_messages_thread = threading.Thread(
             target=run_async_function,

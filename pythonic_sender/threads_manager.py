@@ -2,6 +2,7 @@ import threading
 import multiprocessing
 import time
 import logging
+from concurrent_log_handler import ConcurrentRotatingFileHandler
 
 from threads import receive_messages, run_async_function, send_periodic_message_thread, start_flask_app_thread, update_connection_status_thread
 

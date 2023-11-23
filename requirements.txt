@@ -1,29 +1,3 @@
-aio-pika==9.3.1
-aiormq==6.7.7
-blinker==1.7.0
-boto3==1.29.6
-botocore==1.32.6
-certifi==2023.11.17
-chardet==5.2.0
-charset-normalizer==3.3.2
-click==8.1.7
-concurrent-log-handler==0.9.24
-flask==3.0.0
-idna==3.4
-importlib-metadata==6.8.0
-itsdangerous==2.1.2
-Jinja2==3.1.2
-jmespath==1.0.1
-MarkupSafe==2.1.3
-multidict==6.0.4
-pamqp==3.2.1
-portalocker==2.8.2
-psutil==5.9.6
-python-dateutil==2.8.2
-requests==2.31.0
-s3transfer==0.7.0
-six==1.16.0
-urllib3==1.26.18
-werkzeug==3.0.1
-yarl==1.9.3
-zipp==3.17.0
+version https://git-lfs.github.com/spec/v1
+oid sha256:da004329d7f9f8b9e857452b4288baa5c14d9018a9c4f71e55fbb18aff9dd52c
+size 489

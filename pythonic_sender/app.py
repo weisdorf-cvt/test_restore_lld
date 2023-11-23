@@ -4,6 +4,7 @@ import threading
 import time
 import socket
 import logging
+from CameraManager import CameraManager
 import psutil
 import requests
 import boto3
@@ -54,6 +55,9 @@ connection_status = False
 # Declare the global variable here
 sys_conf = None
 
+# Instantiate the CameraManager class
+camera_manager = CameraManager()
+
 '''
 @Review:Ben
 ------------
@@ -69,29 +73,6 @@ s3_object_key = 'server_health_info.json'  # You can adjust the object key as ne
 # Declare threads as a global variable
 threads = []
 
-# Declare cameras_processes as a global variable
-cameras_processes = []
-
-# Process for activating camera number 0
-try:
-    camera_opening_process_0 = multiprocessing.Process(target=check_and_launch_cpp_program, args=(0,))
-    cameras_processes.append(camera_opening_process_0)
-except Exception as e:
-    logger.error(f"Error creating process for camera 0: {e}")
-
-# Process for activating camera number 1
-try:
-    camera_opening_process_1 = multiprocessing.Process(target=check_and_launch_cpp_program, args=(1,))
-    cameras_processes.append(camera_opening_process_1)
-except Exception as e:
-    logger.error(f"Error creating process for camera 1: {e}")
-
-# Process for activating camera number 2
-try:
-    camera_opening_process_2 = multiprocessing.Process(target=check_and_launch_cpp_program, args=(2,))
-    cameras_processes.append(camera_opening_process_2)
-except Exception as e:
-    logger.error(f"Error creating process for camera 2: {e}")
 
 # Sends a POST request to a specified endpoint with the computer's IP address.
 def send_IP_to_cloud(action, url):
@@ -270,7 +251,7 @@ def activate_all_cameras_endpoint():
     Returns:
         JSON: A JSON response containing the status and message.
     """
-    return activate_all_cameras_processes(cameras_processes)
+    return camera_manager.activate_all_cameras_processes()
 
 
 # Endpoint to close all camera processes
@@ -285,7 +266,7 @@ def close_all_cameras_endpoint():
     Returns:
         JSON: A JSON response containing the status and message.
     """
-    return close_all_cameras_processes(cameras_processes)
+    return camera_manager.close_all_cameras_processes()
 
 
 # Endpoint to activate a camera process by index
@@ -303,7 +284,7 @@ def activate_camera_by_index_endpoint(index):
     Returns:
         JSON: A JSON response containing the status and message.
     """
-    return activate_camera_process_by_index(cameras_processes, index)
+    return camera_manager.activate_camera_by_index(index)
 
 
 # Endpoint to close a camera process by index
@@ -321,7 +302,7 @@ def close_camera_by_index_endpoint(index):
     Returns:
         JSON: A JSON response containing the status and message.
     """
-    return close_camera_process_by_index(cameras_processes, index)
+    return camera_manager.close_camera_by_index(index)
 
 
 # Send results to a cloud endpoint.
@@ -495,6 +476,52 @@ def worker_thread(thread_name):
     except Exception as e:
         logger.error(f"Thread {thread_name} encountered an error: {e}")
 
+
+# Creates camera processes using the CameraManager.
+def create_camera_processes(camera_manager, num_processes=3):
+    """
+    Creates camera processes using the CameraManager.
+
+    Parameters:
+        - camera_manager (CameraManager): An instance of the CameraManager class.
+        - num_processes (int): The number of camera processes to create. Default is 3.
+
+    Returns:
+        dict: Status and message.
+    """
+    try:
+        # Create camera processes
+        for index in range(num_processes):
+            camera_manager.create_camera_process(index)
+        return {"status": "success", "message": f"Created {num_processes} camera processes"}, 200
+    except Exception as e:
+        # Handle any other exceptions that might occur
+        logger.error(f"Error creating camera processes: {e}")
+        return {"status": "error", "message": f"Error creating camera processes: {e}"}, 500
+
+
+# Activates all camera processes managed by the CameraManager.
+def activate_all_cameras(camera_manager):
+    """
+    Activates all camera processes managed by the CameraManager.
+
+    Parameters:
+        - camera_manager (CameraManager): An instance of the CameraManager class.
+
+    Returns:
+        dict: Status and message.
+    """
+    try:
+        # Activate all camera processes
+        activation_result = camera_manager.activate_all_cameras_processes()
+        logger.info(activation_result)
+        return {"status": "success", "message": "Activated all cameras"}, 200
+    except Exception as e:
+        # Handle any other exceptions that might occur
+        logger.error(f"Error activating all cameras: {e}")
+        return {"status": "error", "message": f"Error activating all cameras: {e}"}, 500
+
+
 '''
 @Review:Ben
 ------------
@@ -533,7 +560,7 @@ def main():
     """
 
     global sys_conf  # Use the global variable
-    global cameras_processes
+    global camera_manager
 
     # Declare the variable here
     start_process = None
@@ -542,7 +569,7 @@ def main():
 
     config_path = "~/Projects/Dodrio-local-server/Dodrio-local-server/pythonic_sender/config.conf"
     expanded_path = os.path.abspath(os.path.expanduser(config_path))
-    print("Absolute path to config file:", expanded_path)
+    logger.info(f"Absolute path to config file: {expanded_path}")
 
     result = read_config(expanded_path)
 
@@ -592,21 +619,13 @@ def main():
         monitor_process = multiprocessing.Process(target=monitor_threads, args=(threads, start_event, queue))
         monitor_process.start()
 
-        try:
-            # Activates all camera processes.
-            result, status_code = activate_all_cameras_processes(cameras_processes)
+        # Creates camera processes using the CameraManager.
+        create_result = create_camera_processes(camera_manager)
+        logger.info(create_result)
 
-            logger.info("result: %s", result)
-
-            # Check the status code and take further actions
-            if status_code == 200:
-                logger.info("Activation was successful.")
-            else:
-                logger.error("Error occurred during activation.")
-
-        except Exception as e:
-            # Handle any other exceptions that might occur
-            logger.error(f"Error: {e}")
+        # Activates all camera processes managed by the CameraManager.
+        activate_result = activate_all_cameras(camera_manager)
+        logger.info(activate_result)
 
         # Start the process to listen to S3 events
         # listen_to_s3_events_process = multiprocessing.Process(target=listen_to_s3_events, args=(s3_client, threads, start_event, queue))
@@ -626,11 +645,12 @@ def main():
         logger.info("Script interrupted. Performing cleanup...")
         # Stop the threads when interrupted
         stop_threads(threads)
+        # Change these lines in your main function
         # Terminate processes
-        for process in cameras_processes:
+        for process in camera_manager.cameras_processes:
             process.terminate()
         # Join processes
-        for process in cameras_processes:
+        for process in camera_manager.cameras_processes:
             process.join()
 
     finally:
@@ -641,7 +661,7 @@ def main():
             monitor_process.terminate()
         logger.info("Script exiting.")
 
-        
+
 # Use the if __name__ == "__main__" block to run the script
 if __name__ == "__main__":
     main()

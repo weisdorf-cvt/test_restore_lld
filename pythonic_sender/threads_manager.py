@@ -37,6 +37,22 @@ class ThreadManager:
 
         stop_threads(self):
             Stop threads gracefully.
+
+    Example usage:
+        sys_conf = {"s3_bucket_name": "your_bucket_name", "device_id": "your_device_id", "cloud_endpoint": "your_cloud_endpoint"}
+        s3_client = # Your S3 client
+        app = # Your Flask app
+        start_event = multiprocessing.Event()
+        queue = multiprocessing.Queue()
+
+        thread_manager = ThreadManager(sys_conf, s3_client, app, start_event, queue)
+        thread_manager.initialize_threads()
+        start_result = thread_manager.start_threads()
+
+        ... do other operations ...
+
+        Stop threads when needed
+        thread_manager.stop_threads()
     """
     def __init__(self, sys_conf, s3_client, app, start_event, queue, log_file='tShread_manager./_logs.log'):
         """
@@ -61,7 +77,7 @@ class ThreadManager:
         self.setup_logger(log_file)
         self.cameras_processes = []
 
-# Configures the logger with a file handler for logging events.
+    # Configures the logger with a file handler for logging events.
     def setup_logger(self, log_file):
         """
         Configures the logger with a file handler for logging events.
@@ -80,7 +96,6 @@ class ThreadManager:
         self.logger = logging.getLogger(__name__)
         self.logger.addHandler(file_handler)
         self.logger.setLevel(logging.INFO)  # Set the desired logging level
-
 
     # Initializes and adds threads to the global list.
     def initialize_threads(self):

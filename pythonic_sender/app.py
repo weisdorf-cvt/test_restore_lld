@@ -4,7 +4,6 @@ import threading
 import time
 import socket
 import logging
-from CameraManager import CameraManager
 import psutil
 import requests
 import boto3
@@ -21,7 +20,8 @@ from requests.exceptions import RequestException, ConnectionError
 from processes import monitor_threads, start_threads, stop_threads, listen_to_s3_events
 from docker_functions import check_and_start_docker_container
 from threads import update_connection_status_thread, start_flask_app_thread, create_s3_connection_thread, send_periodic_message_thread, receive_messages, run_async_function
-
+from camera_manager import CameraManager
+from threads_manager import ThreadManager
 
 # Global flag to indicate threads should stop
 stop_threads_flag = False
@@ -44,18 +44,6 @@ logger = logging.getLogger(__name__)
 logger.addHandler(file_handler)
 logger.setLevel(logging.INFO)  # Set the desired logging level
 
-# Initialize app as a global variable
-app = Flask(__name__)
-
-# Variable to track connection status
-connection_status = False
-
-# Declare the global variable here
-sys_conf = None
-
-# Instantiate the CameraManager class
-camera_manager = CameraManager()
-
 '''
 @Review:Ben
 ------------
@@ -67,6 +55,18 @@ s3_client = None
 
 # Your s3 object key
 s3_object_key = 'server_health_info.json'  # You can adjust the object key as needed
+
+# Initialize app as a global variable
+app = Flask(__name__)
+
+# Variable to track connection status
+connection_status = False
+
+# Declare the global variable here
+sys_conf = None
+
+# Instantiate the CameraManager class
+camera_manager = CameraManager()
 
 # Declare threads as a global variable
 threads = []
@@ -564,13 +564,16 @@ def main():
         monitor_process = multiprocessing.Process(target=monitor_threads, args=(threads, start_event, queue))
         monitor_process.start()
 
+        # Instantiate the ThreadManager class
+        threads_manager = ThreadManager(sys_conf, s3_client, app, start_event, queue)
+
         # Creates camera processes using the CameraManager.
-        create_result = create_camera_processes(camera_manager)
-        logger.info(create_result)
+        create_camera_result = create_camera_processes(camera_manager)
+        logger.info(create_camera_result)
 
         # Activates all camera processes managed by the CameraManager.
-        activate_result = activate_all_cameras(camera_manager)
-        logger.info(activate_result)
+        activate_camera_result = activate_all_cameras(camera_manager)
+        logger.info(activate_camera_result)
 
         # Start the process to listen to S3 events
         # listen_to_s3_events_process = multiprocessing.Process(target=listen_to_s3_events, args=(s3_client, threads, start_event, queue))

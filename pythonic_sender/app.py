@@ -110,11 +110,6 @@ def send_IP_to_cloud(action, url):
     except requests.exceptions.RequestException as req_err:
         return f"Error sending request to {url}: {req_err}"
 
-'''
-@Review:Ben
-------------
-need to include the s3 initialization 
-'''
 
 # Read configuration values from a configuration file.
 def read_config(file_path):
@@ -341,70 +336,6 @@ def send_results_to_cloud(results, s3_client, cloud_endpoint):
         logger.error(f"Error uploading results to AWS S3: {e}")
         # Handle the error as needed
 
-'''
-@Review:Ben
-------------
-not bad:
-periodic_thread = threading.Thread(target=send_periodic_message_thread, daemon=True, args=(s3_client, cloud_endpoint, device_id, s3_bucket_name, s3_object_key), name="periodic_thread")
-threads.append(periodic_thread)
-
-can be better:
-threads.append(threading.Thread(target=send_periodic_message_thread, daemon=True, args=(s3_client, cloud_endpoint, device_id, s3_bucket_name, s3_object_key), name="periodic_thread"))
-
-explenation:
-I understand that you assing a varibale to make it clear to the person that will read the code and it will be clear to him
-but if he read the code there is a name for the thread. Like periodic_thread in thread.Thead(... name="Avi Zarmin Thread" )
-And we can diractrly append it to the dictonary and avoid assing extra variable in the funtion 
-
-go back the the function before
-'''
-# Initializes and adds threads to the global list.
-def initialize_threads():
-    """
-    Initializes and adds threads to the global list.
-
-    Returns:
-        dict: Status and message.
-    """
-    global threads
-
-   
-    s3_bucket_name = sys_conf["s3_bucket_name"]
-    device_id = sys_conf["device_id"]
-    cloud_endpoint = sys_conf["cloud_endpoint"]
-
-    try:
-        # Add thread for checking internet connection
-        internet_check_thread = threading.Thread(target=update_connection_status_thread, daemon=True, name="Internet-Check")
-        threads.append(internet_check_thread)
-
-        # Add Flask thread to the list
-        flask_thread = threading.Thread(target=start_flask_app_thread, daemon=True, args=(app,), name="flask-thread")
-        threads.append(flask_thread)
-
-        # Add thread for creating S3 connection
-        # s3_connection_thread = threading.Thread(target=create_s3_connection_thread, daemon=True, args=("your_access_key", "your_secret_key", "your_region"), name="s3-connection-thread")
-        # threads.append(s3_connection_thread)
-
-        # Add thread for sending periodic messages
-        periodic_thread = threading.Thread(target=send_periodic_message_thread, daemon=True, args=(s3_client, cloud_endpoint, device_id, s3_bucket_name, s3_object_key), name="periodic_thread")
-        threads.append(periodic_thread)
-        
-        # Add thread for receive_messages
-        receive_messages_thread = threading.Thread(
-            target=run_async_function,
-            args=(receive_messages, "images", "errors", s3_client, s3_bucket_name, cloud_endpoint),
-            daemon=True,
-            name="receive-messages-thread"
-        )
-        threads.append(receive_messages_thread)
-
-        return {"status": "success", "message": "Initialized all threads"}, 200
-
-    except Exception as e:
-        logger.error(f"Error initializing threads: {e}")
-        return {"status": "error", "message": f"Error initializing threads: {e}"}, 500
-
 
 # Worker thread function.
 def worker_thread(thread_name):
@@ -467,37 +398,6 @@ def activate_all_cameras(camera_manager):
         return {"status": "error", "message": f"Error activating all cameras: {e}"}, 500
 
 
-'''
-@Review:Ben
-------------
-same like before.. you can use dictonaty if you want it to be more clear to you like we did with sys conf. 
-example for that:
-processes = {}
-
-# Create processes and store them in the 'processes' dictionary
-processes["start_process"] = multiprocessing.Process(target=start_threads, args=(threads, start_event, queue))
-processes["monitor_process"] = multiprocessing.Process(target=monitor_threads, args=(threads, start_event, queue))
-
-# Start processes using the dictionary
-for name, process in processes.items():
-    process.start()
-
-# ...
-
-# Terminate processes using the dictionary
-for name, process in processes.items():
-    process.terminate()
-
-now about this:
-cloud_endpoint = sys_conf["cloud_endpoint"]
-result_message = send_IP_to_cloud(action_to_send, cloud_endpoint)
-
-its can be this:
-result_message = send_IP_to_cloud(action_to_send, sys_conf["cloud_endpoint"])
-
-we load it to sys_conf because of that. its provide interface 
-to use the configurations.
-'''
 # Main function to run the program.
 def main():
     """
@@ -541,28 +441,11 @@ def main():
         success, message = check_and_start_docker_container()
         logger.info(f"Success: {success}, Message: {message}")
         
-        # # Initializes and adds threads to the global list.
-        # result, status_code = initialize_threads()
-
-        # # Check the status code and take further actions
-        # if status_code == 200:
-        #     logger.info("Initialization of threads was successful: %s", result)
-        # else:
-        #     logger.error("Error occurred during thread initialization: %s", result)
-        
         # Create an event to signal when threads have been started
         start_event = multiprocessing.Event()
 
          # Create a queue to signal when threads have been started
         queue = multiprocessing.Queue()
-
-        # # Create a process to start threads
-        # start_process = multiprocessing.Process(target=start_threads, args=(threads, start_event, queue))
-        # start_process.start()
-
-        # # Create a process to monitor and restart threads
-        # monitor_process = multiprocessing.Process(target=monitor_threads, args=(threads, start_event, queue))
-        # monitor_process.start()
 
         # Instantiate the ThreadManager class
         threads_manager = ThreadManager(sys_conf, s3_client, app, start_event, queue)
@@ -605,7 +488,7 @@ def main():
     except KeyboardInterrupt:
         logger.info("Script interrupted. Performing cleanup...")
         # Stop the threads when interrupted
-        stop_threads(threads)
+        threads_manager.stop_threads()
         # Change these lines in your main function
         # Terminate processes
         for process in camera_manager.cameras_processes:

@@ -30,14 +30,23 @@ class ThreadManager:
         initialize_threads(self):
             Initializes and adds threads to the global list.
 
+        start_monitoring_process(self):
+            Start a separate process to monitor and restart threads.
+
         start_threads(self):
             Start threads from the provided list.
+
+        monitor_threads_process(self):
+            Monitor and restart threads if needed.
 
         monitor_threads(self):
             Monitor and restart threads if needed.
 
         stop_threads(self):
             Stop threads gracefully.
+        
+        stop_monitoring_process(self):
+            Stop the monitoring process.
 
     Example usage:
         sys_conf = {"s3_bucket_name": "your_bucket_name", "device_id": "your_device_id", "cloud_endpoint": "your_cloud_endpoint"}
@@ -55,7 +64,7 @@ class ThreadManager:
         Stop threads when needed
         thread_manager.stop_threads()
     """
-    def __init__(self, sys_conf, s3_client, app, start_event, queue, log_file='tShread_manager./_logs.log'):
+    def __init__(self, sys_conf, s3_client, app, start_event, queue, log_file='./thread_manager_logs.log'):
         """
         Initializes a ThreadManager instance.
 
@@ -66,6 +75,8 @@ class ThreadManager:
             start_event (multiprocessing.Event): Event to signal when threads have been started.
             queue (multiprocessing.Queue): Queue to wait for threads to be started.
             log_file (str): Path to the log file for recording events.
+            start_process = A process for running the threads.
+            monitor_process = A process for monitoring the threads.
         """
         self.threads = []
         self.stop_threads_flag = False
@@ -74,9 +85,10 @@ class ThreadManager:
         self.app = app
         self.start_event = start_event
         self.queue = queue
-        print(f"Log file path: {log_file}")
         self.setup_logger(log_file)
         self.cameras_processes = []
+        self.start_process = None
+        self.monitor_process = None
 
     # Configures the logger with a file handler for logging events.
     def setup_logger(self, log_file):
@@ -120,11 +132,11 @@ class ThreadManager:
             # threads.append(s3_connection_thread)
 
             # Add thread for sending periodic messages
-            periodic_thread = threading.Thread(target=send_periodic_message_thread, daemon=True, args=(self.s3_client, self.cloud_endpoint, self.device_id, self.s3_bucket_name, self.s3_object_key), name="periodic_thread")
+            periodic_thread = threading.Thread(target=send_periodic_message_thread, daemon=True, args=(self.s3_client, self.sys_conf["cloud_endpoint"], self.sys_conf["device_id"], self.sys_conf["s3_bucket_name"], self.sys_conf["s3_object_key"]), name="periodic_thread")
             self.threads.append(periodic_thread)
             
             # Add thread for receive_messages
-            receive_messages_thread = threading.Thread(target=run_async_function, args=(receive_messages, "images", "errors", self.s3_client, self.s3_bucket_name, self.Scloud_endpoint), daemon=True, name="receive-messages-thread")
+            receive_messages_thread = threading.Thread(target=run_async_function, args=(receive_messages, "images", "errors", self.sys_conf["s3_client"], self.sys_conf["s3_bucket_name"], self.sys_conf["cloud_endpoint"]), daemon=True, name="receive-messages-thread")
             self.threads.append(receive_messages_thread)
 
             return {"status": "success", "message": "Initialized all threads"}, 200
@@ -132,6 +144,16 @@ class ThreadManager:
         except Exception as e:
             self.logger.error(f"Error initializing threads: {e}")
             return {"status": "error", "message": f"Error initializing threads: {e}"}, 500
+
+    # Start a separate process to monitor and restart threads.
+    def start_threads_process(self):
+        """
+        Start a separate process to start threads.
+        """
+        # Create a multiprocessing process to run monitor_threads
+        self.start_process = multiprocessing.Process(target=self.start_threads)
+        self.start_process.start()
+        self.logger.info("starting threads...")
 
     # Start threads from the provided list.
     def start_threads(self):
@@ -152,10 +174,26 @@ class ThreadManager:
             self.logger.error(f"Error starting threads: {e}")
             return {"status": "error", "message": f"Error starting threads: {e}"}, 500
 
+    # Start a separate process to monitor and restart threads.
+    def start_monitoring_process(self):
+        """
+        Start a separate process to monitor and restart threads.
+        """
+        # Create a multiprocessing process to run monitor_threads
+        self.monitor_process = multiprocessing.Process(target=self.monitor_threads_process)
+        self.monitor_process.start()
+        self.logger.info("monitoring threads...")
+
     # Monitor and restart threads if needed.
-    def monitor_threads(self):
+    def monitor_threads_process(self):
         """
         Monitor and restart threads if needed.
+
+        This function runs in a separate process to avoid blocking the main program.
+
+        Raises:
+            KeyboardInterrupt: If the user interrupts the program (Ctrl+C).
+            Exception: If an unexpected error occurs during thread monitoring.
         """
         try:
             self.queue.get()  # Wait for the signal that threads have been started
@@ -166,14 +204,15 @@ class ThreadManager:
                     if not thread.is_alive():
                         self.logger.warning(f"Thread {thread.name} is not running. Restarting...")
                         try:
-                            new_thread = threading.Thread(target=thread._target, args=thread._args, daemon=True, name=thread.name)
+                            new_thread = threading.Thread(target=thread._target, args=thread._args, daemon=True,
+                                                            name=thread.name)
                             new_thread.start()
                             self.threads[self.threads.index(thread)] = new_thread
                             self.logger.info(f"Thread {thread.name} restarted successfully.")
                         except Exception as e:
                             self.logger.error(f"Error restarting thread {thread.name}: {e}")
 
-                time.sleep(100)
+                time.sleep(10)
 
         except KeyboardInterrupt:
             self.logger.info("Received KeyboardInterrupt. Performing cleanup...")
@@ -181,6 +220,20 @@ class ThreadManager:
             # You may need to add additional cleanup logic here if necessary
         except Exception as e:
             self.logger.error(f"Error monitoring threads: {e}")
+
+    # Stop the monitoring process.
+    def stop_monitoring_process(self):
+        """
+        Stop the monitoring process.
+        """
+        # Set the stop_threads_flag to True to terminate the monitoring process
+        self.stop_threads_flag = True
+        
+        # Stop threads gracefully.
+        self.stop_threads(self)
+
+        # Wait for the monitoring process to finish
+        self.monitor_process.join()
 
     # Stop threads gracefully.
     def stop_threads(self):

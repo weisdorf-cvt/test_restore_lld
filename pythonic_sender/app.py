@@ -541,14 +541,14 @@ def main():
         success, message = check_and_start_docker_container()
         logger.info(f"Success: {success}, Message: {message}")
         
-        # Initializes and adds threads to the global list.
-        result, status_code = initialize_threads()
+        # # Initializes and adds threads to the global list.
+        # result, status_code = initialize_threads()
 
-        # Check the status code and take further actions
-        if status_code == 200:
-            logger.info("Initialization of threads was successful: %s", result)
-        else:
-            logger.error("Error occurred during thread initialization: %s", result)
+        # # Check the status code and take further actions
+        # if status_code == 200:
+        #     logger.info("Initialization of threads was successful: %s", result)
+        # else:
+        #     logger.error("Error occurred during thread initialization: %s", result)
         
         # Create an event to signal when threads have been started
         start_event = multiprocessing.Event()
@@ -556,16 +556,25 @@ def main():
          # Create a queue to signal when threads have been started
         queue = multiprocessing.Queue()
 
-        # Create a process to start threads
-        start_process = multiprocessing.Process(target=start_threads, args=(threads, start_event, queue))
-        start_process.start()
+        # # Create a process to start threads
+        # start_process = multiprocessing.Process(target=start_threads, args=(threads, start_event, queue))
+        # start_process.start()
 
-        # Create a process to monitor and restart threads
-        monitor_process = multiprocessing.Process(target=monitor_threads, args=(threads, start_event, queue))
-        monitor_process.start()
+        # # Create a process to monitor and restart threads
+        # monitor_process = multiprocessing.Process(target=monitor_threads, args=(threads, start_event, queue))
+        # monitor_process.start()
 
         # Instantiate the ThreadManager class
         threads_manager = ThreadManager(sys_conf, s3_client, app, start_event, queue)
+
+        # Initializes and adds threads to the global list.
+        threads_manager.initialize_threads()
+
+        # Start threads from the provided list.
+        threads_manager.start_threads_process()
+
+        # Monitor and restart threads if needed.
+        threads_manager.start_monitoring_process()
 
         # Creates camera processes using the CameraManager.
         create_camera_result = create_camera_processes(camera_manager)
@@ -573,7 +582,11 @@ def main():
 
         # Activates all camera processes managed by the CameraManager.
         activate_camera_result = activate_all_cameras(camera_manager)
-        logger.info(activate_camera_result)
+        if activate_camera_result == 200:
+            logger.info("All cameras have been activated successfully!")
+        else:
+            logger.error("Error cameras activated: %s", activate_camera_result)
+        
 
         # Start the process to listen to S3 events
         # listen_to_s3_events_process = multiprocessing.Process(target=listen_to_s3_events, args=(s3_client, threads, start_event, queue))

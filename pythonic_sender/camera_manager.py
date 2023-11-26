@@ -197,11 +197,3 @@ class CameraManager:
             self.logger.error(f"Error checking and launching C++ program at index {index}: {e}")
             return False, f"Error checking and launching C++ program at index {index}: {e}"
 
-# Example usage:
-camera_manager = CameraManager()
-camera_manager.create_camera_process(0)
-camera_manager.create_camera_process(1)
-camera_manager.create_camera_process(2)
-camera_manager.activate_all_cameras_processes()
-# ... do other operations ...
-camera_manager.close_all_cameras_processes()

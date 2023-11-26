@@ -229,9 +229,6 @@ class ThreadManager:
         # Set the stop_threads_flag to True to terminate the monitoring process
         self.stop_threads_flag = True
         
-        # Stop threads gracefully.
-        self.stop_threads(self)
-
         # Wait for the monitoring process to finish
         self.monitor_process.join()
 

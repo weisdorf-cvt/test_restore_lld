@@ -1,5 +1,6 @@
 # Configure logging
 import logging
+import multiprocessing
 import os
 from concurrent_log_handler import ConcurrentRotatingFileHandler
 
@@ -36,6 +37,7 @@ def activate_all_cameras_processes(processes):
     """
     try:
         for process in processes:
+            logger.info(process)
             process.start()
         return {"status": "success", "message": "Activated all cameras"}, 200
     except Exception as e:
@@ -47,25 +49,33 @@ def activate_all_cameras_processes(processes):
 def close_all_cameras_processes(processes):
     """
     Closes all processes in the given list.
-
     Properly handles errors by capturing the error and logging it.
-
     Parameters:
         - processes (list): List of multiprocessing.Process objects.
-
     Returns:
         dict: Status and message.
     """
+    logger.info(processes)
     try:
+        logger.info(processes)
         for process in processes:
-            process.terminate()
-            process.join()
+            logger.info(f"Processing {process} of type {type(process)}")
+            if isinstance(process, multiprocessing.Process) and process is not None and hasattr(process, 'terminate'):
+                logger.info(f"Process is alive: {process.is_alive()}")
+                logger.info("Terminating and joining process.")
+                try:
+                    process.terminate()
+                    process.join()
+                except Exception as e:
+                    logger.error(f"Error terminating and joining process: {e}")
+            else:
+                logger.warning("Attempted to close a non-Process or NoneType object.")
         return {"status": "success", "message": "Closed all cameras"}, 200
     except Exception as e:
         logger.error(f"Error closing all cameras: {e}")
         return {"status": "error", "message": f"Error closing all cameras: {e}"}, 500
 
-
+    
 # Activates the process at the specified index in the given list.
 def activate_camera_process_by_index(processes, index):
     """

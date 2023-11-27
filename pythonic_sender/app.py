@@ -1,15 +1,10 @@
-import asyncio
-from io import BytesIO
 import json
 import multiprocessing
-import threading
 import time
 import socket
 import logging
 import psutil
 import requests
-import boto3
-import subprocess
 import configparser
 import os
 from flask import Flask, request, jsonify
@@ -18,21 +13,22 @@ from botocore.exceptions import NoCredentialsError
 from concurrent_log_handler import ConcurrentRotatingFileHandler
 from botocore.exceptions import NoCredentialsError
 from requests.exceptions import RequestException, ConnectionError
-from process_cameras import create_processes
+from multiprocessing import Manager
 
 # Import the functions from the files
 from processes import monitor_threads, start_threads, stop_threads, listen_to_s3_events
 from docker_functions import check_and_start_docker_container
-from cpp_functions import check_and_launch_cpp_program
-from threads import update_connection_status_thread, start_flask_app_thread, create_s3_connection_thread, send_periodic_message_thread, receive_messages, check_and_launch_cpp_program_thread, run_async_function
-from opening_the_cameras import activate_all_cameras_processes, close_all_cameras_processes, activate_camera_process_by_index, close_camera_process_by_index
-
+from threads import update_connection_status_thread, start_flask_app_thread, send_periodic_message_thread, receive_messages, run_async_function
+from camera_manager import CameraManager
+from threads_manager import ThreadManager
+from s3_cliant_manager import S3ClientManager
 # Global flag to indicate threads should stop
 stop_threads_flag = False
 
 # Configure logging
 log_file = './server_logs.log'
 print(f"Log file path: {log_file}")  # Add this line for debugging
+
 
 # Check if the log file exists, and if so, delete its contents
 if os.path.exists(log_file):
@@ -47,20 +43,34 @@ logger = logging.getLogger(__name__)
 logger.addHandler(file_handler)
 logger.setLevel(logging.INFO)  # Set the desired logging level
 
+'''
+@Review:Ben
+------------
+We load the Key from the Env Variable. 
+Consider a logic that will load the requested Keys/token before usage. 
+'''
+# Global variable to store the `s3_client`
+s3_client = S3ClientManager()
+logger.info(s3_client)
+
+# Initialize a manager to create shared objects
+manager = Manager()
+shared_data = manager.dict()
+
 # Initialize app as a global variable
 app = Flask(__name__)
 
 # Variable to track connection status
 connection_status = False
 
-# Global variable to store the `s3_client`
-s3_client = None
+# Declare the global variable here
+sys_conf = None
 
-# Your s3 object key
-s3_object_key = 'server_health_info.json'  # You can adjust the object key as needed
+# Instantiate the CameraManager class
+camera_manager = CameraManager()
 
-# Declare cameras_processes as a global variable
-cameras_processes = []
+# Declare threads as a global variable
+threads = []
 
 
 # Sends a POST request to a specified endpoint with the computer's IP address.
@@ -111,15 +121,33 @@ def read_config(file_path):
         - file_path (str): The path to the configuration file. Default is 'config.conf'.
 
     Returns:
-        - configparser.ConfigParser: A ConfigParser object containing the configuration values.
+        dict: A dictionary containing the configuration values.
     """
-    config = configparser.ConfigParser()
-    config.read(file_path)
+    try:
+        config = configparser.ConfigParser()
+        config.read(file_path)
 
-    # Print available sections for debugging
-    print("Available Sections:", config.sections())
+        # Extract configuration values into a dictionary
+        sys_conf = {
+            "aws_access_key_id": config.get('Credentials', 'AWS_ACCESS_KEY_ID'),
+            "aws_secret_access_key": config.get('Credentials', 'AWS_SECRET_ACCESS_KEY'),
+            "region_name": config.get('Credentials', 'AWS_REGION'),
+            "s3_bucket_name": config.get('Credentials','S3_BUCKET_NAME'),
+            "device_id": config.get('Credentials','DEVICE_ID'),
+            "cloud_endpoint": config.get('Credentials','CLOUD_ENDPOINT'),
+            "rabbitmq_host": config.get('Credentials','RABBITMQ_HOST'),
+            "rabbitmq_port": config.get('Credentials','RABBITMQ_PORT'),
+            "rabbitmq_username": config.get('Credentials','RABBITMQ_USERNAME'),
+            "rabbitmq_password": config.get('Credentials','RABBITMQ_PASSWORD'),
+            # Add more configuration values as needed
+        }
 
-    return config
+        return {"status": "success", "config": sys_conf}
+
+    except Exception as e:
+        error_message = f"Failed to read configuration: {e}"
+        logger.error(error_message)
+        return {"status": "error", "message": error_message}
 
 
 # Handles incoming POST requests to the '/control' endpoint.
@@ -183,7 +211,12 @@ def system_info():
         # Add more details as needed
     })
 
-
+'''
+@Review:Ben
+------------
+Check inside docker_functions.py 
+And fix message. 
+'''
 # Route to run the Docker container
 @app.route('/run_docker_container', methods=['POST'])
 def run_docker_container():
@@ -196,21 +229,7 @@ def run_docker_container():
     # Run the docker container
     # subprocess.Popen(['../build/main', 'decklink', '0'])
     check_and_start_docker_container()
-    return jsonify({'message': 'C++ output file launched'}), 200
-
-
-# Route to run the C++ output file
-@app.route('/run_cpp_output', methods=['POST'])
-def run_cpp_output():
-    """
-    Endpoint to run the C++ output file.
-
-    Returns:
-        tuple: A tuple containing a JSON response and HTTP status code.
-    """
-    # Run the C++ output file
-    # subprocess.Popen(['../build/main', 'decklink', '0'])
-    check_and_launch_cpp_program_thread()
+    #REVIEW---------TOFIX----- its docker not C++
     return jsonify({'message': 'C++ output file launched'}), 200
 
 
@@ -226,7 +245,8 @@ def activate_all_cameras_endpoint():
     Returns:
         JSON: A JSON response containing the status and message.
     """
-    return activate_all_cameras_processes(cameras_processes)
+    logger.info(camera_manager.cameras_processes)
+    return camera_manager.activate_all_cameras_processes()
 
 
 # Endpoint to close all camera processes
@@ -241,8 +261,14 @@ def close_all_cameras_endpoint():
     Returns:
         JSON: A JSON response containing the status and message.
     """
-    return close_all_cameras_processes(cameras_processes)
-
+    try:
+        # Assuming cameras_manager is an instance of your CameraManager class
+        result = camera_manager.close_all_cameras_processes()
+        return result
+    except Exception as e:
+        # Log any exceptions that occur during the process termination
+        app.logger.error(f"Error in close_cameras endpoint: {e}")
+        return {"status": "error", "message": f"Error in close_cameras endpoint: {e}"}, 500
 
 # Endpoint to activate a camera process by index
 @app.route('/activate_camera/<int:index>', methods=['POST'])
@@ -259,7 +285,7 @@ def activate_camera_by_index_endpoint(index):
     Returns:
         JSON: A JSON response containing the status and message.
     """
-    return activate_camera_process_by_index(cameras_processes, index)
+    return camera_manager.activate_camera_by_index(index)
 
 
 # Endpoint to close a camera process by index
@@ -277,7 +303,7 @@ def close_camera_by_index_endpoint(index):
     Returns:
         JSON: A JSON response containing the status and message.
     """
-    return close_camera_process_by_index(cameras_processes, index)
+    return camera_manager.close_camera_by_index(index)
 
 
 # Send results to a cloud endpoint.
@@ -287,7 +313,7 @@ def send_results_to_cloud(results, s3_client, cloud_endpoint):
 
     Args:
         results (dict): Results to be sent to the cloud.
-        s3_client (boto3.client): An instance of the S3 client.
+        s3_cameras_processesclient (boto3.client): An instance of the S3 client.
         cloud_endpoint: cloud endpoint to send the results
     Raises:
         requests.RequestException: If a request to the cloud fails.
@@ -335,40 +361,71 @@ def worker_thread(thread_name):
         logger.error(f"Thread {thread_name} encountered an error: {e}")
 
 
+# Creates camera processes using the CameraManager.
+def create_camera_processes( num_processes=3):
+    """
+    Creates camera processes using the CameraManager.
+
+    Parameters:
+        - num_processes (int): The number of camera processes to create. Default is 3.
+
+    Returns:
+        dict: Status and message.
+    """
+    global camera_manager
+    try:
+        # Create camera processes
+        for index in range(num_processes):
+            camera_manager.create_camera_process(index)
+        return {"status": "success", "message": f"Created {num_processes} camera processes"}, 200
+    except Exception as e:
+        # Handle any other exceptions that might occur
+        logger.error(f"Error creating camera processes: {e}")
+        return {"status": "error", "message": f"Error creating camera processes: {e}"}, 500
+
+
+# Activates all camera processes managed by the CameraManager.
+def activate_all_cameras():
+    """
+    Activates all camera processes managed by the CameraManager.
+
+    Returns:
+        dict: Status and message.
+    """
+    global camera_manager
+    try:
+        # Activate all camera processes
+        activation_result = camera_manager.activate_all_cameras_processes()
+        logger.info(activation_result)
+        logger.info(camera_manager.cameras_processes)
+        return {"status": "success", "message": "Activated all cameras"}, 200
+    except Exception as e:
+        # Handle any other exceptions that might occur
+        logger.error(f"Error activating all cameras: {e}")
+        return {"status": "error", "message": f"Error activating all cameras: {e}"}, 500
+
+
 # Main function to run the program.
 def main():
     """
     Main function to run the program.
     """
-    # Declare the variable here
-    start_process = None
-    monitor_process = None
-    receive_messages_thread = None  
 
-    try:
+    global sys_conf  # Use the global variable
+    global camera_manager
 
-        config_path = "~/Projects/Dodrio-local-server/Dodrio-local-server/pythonic_sender/config.conf"
-        expanded_path = os.path.abspath(os.path.expanduser(config_path))
-        print("Absolute path to config file:", expanded_path)
+    config_path = "~/Projects/Dodrio-local-server/Dodrio-local-server/pythonic_sender/config.conf"
+    expanded_path = os.path.abspath(os.path.expanduser(config_path))
+    logger.info(f"Absolute path to config file: {expanded_path}")
 
-        # Read the configuration
-        config = read_config(expanded_path)
+    result = read_config(expanded_path)
 
-        # Access configuration values
-        aws_access_key_id = config.get('Credentials', 'AWS_ACCESS_KEY_ID')
-        aws_secret_access_key = config.get('Credentials', 'AWS_SECRET_ACCESS_KEY')
-        region_name = config.get('Credentials', 'AWS_REGION')
-        s3_bucket_name = config.get('Credentials','S3_BUCKET_NAME')
-        device_id = config.get('Credentials','DEVICE_ID')
-        cloud_endpoint = config.get('Credentials','CLOUD_ENDPOINT')
-        logger.info(cloud_endpoint)
-        rabbitmq_host = config.get('Credentials','RABBITMQ_HOST')
-        rabbitmq_port = config.get('Credentials','RABBITMQ_PORT')
-        rabbitmq_username = config.get('Credentials','RABBITMQ_USERNAME')
-        rabbitmq_password = config.get('Credentials','RABBITMQ_PASSWORD')
-
-    except Exception as e:
-        logger.error(f"Failed to access values from the configuration: {e}")
+    if result["status"] == "success":
+        sys_conf = result["config"]
+      
+    else:
+        # Handle the error
+        logger.error(result["message"])
         # Handle the error as needed, e.g., exit the script or use default values
 
     try:
@@ -376,6 +433,9 @@ def main():
         # Sends a POST request to a cloud endpoint with the computer's IP address.
         action_to_send = "some_action"
 
+        # Access configuration values
+        cloud_endpoint = sys_conf["cloud_endpoint"]
+        
         result_message = send_IP_to_cloud(action_to_send, cloud_endpoint)
         logger.info(result_message)
 
@@ -383,82 +443,35 @@ def main():
         success, message = check_and_start_docker_container()
         logger.info(f"Success: {success}, Message: {message}")
         
-        # List of threads
-        threads = []
-
-         # Add thread for checking internet connection
-        internet_check_thread = threading.Thread(target=update_connection_status_thread, daemon=True, name="Internet-Check")
-        threads.append(internet_check_thread)
-
-        # Add Flask thread to the list
-        flask_thread = threading.Thread(target=start_flask_app_thread, daemon=True, args=(app,), name="flask-thread")
-        threads.append(flask_thread)
-
-        # Add thread for creating S3 connection
-        s3_connection_thread = threading.Thread(target=create_s3_connection_thread, daemon=True, args=("your_access_key", "your_secret_key", "your_region"), name="s3-connection-thread")
-        # threads.append(s3_connection_thread)
-
-        # Add thread forfor sending periodic messages
-        periodic_thread = threading.Thread(target=send_periodic_message_thread, daemon=True, args=(s3_client, cloud_endpoint, device_id, s3_bucket_name, s3_object_key), name="periodic_thread")
-        threads.append(periodic_thread)
-
-        # Add thread for checking and launching the C++ program
-        # cpp_program_thread = threading.Thread(target=check_and_launch_cpp_program_thread, daemon=True, name="Cpp-Program-Thread")
-        # threads.append(cpp_program_thread)
-
-        # Add thread for receive_messages
-        receive_messages_thread = threading.Thread(
-            target=run_async_function,
-            args=(receive_messages, "images", "errors", s3_client, s3_bucket_name, cloud_endpoint),
-            daemon=True,
-            name="receive-messages-thread"
-        )        
-        threads.append(receive_messages_thread)
-
         # Create an event to signal when threads have been started
         start_event = multiprocessing.Event()
 
          # Create a queue to signal when threads have been started
         queue = multiprocessing.Queue()
 
-        # Create a process to start threads
-        start_process = multiprocessing.Process(target=start_threads, args=(threads, start_event, queue))
-        start_process.start()
+        # Instantiate the ThreadManager class
+        threads_manager = ThreadManager(sys_conf, s3_client, app, start_event, queue)
 
-        # Create a process to monitor and restart threads
-        monitor_process = multiprocessing.Process(target=monitor_threads, args=(threads, start_event, queue))
-        monitor_process.start()
+        # Initializes and adds threads to the global list.
+        threads_manager.initialize_threads()
 
-        # A list of processes to open the cameras
-        cameras_processes = []
+        # Start threads from the provided list.
+        threads_manager.start_threads_process()
 
-        # Process for activating camera number 0
-        camera_opening_process_0 = multiprocessing.Process(target=check_and_launch_cpp_program, args=(0,))
-        cameras_processes.append(camera_opening_process_0)
+        # Monitor and restart threads if needed.
+        threads_manager.start_monitoring_process()
 
-        # Process for activating camera number 1
-        camera_opening_process_1 = multiprocessing.Process(target=check_and_launch_cpp_program, args=(1,))
-        cameras_processes.append(camera_opening_process_1)
+        # Creates camera processes using the CameraManager.
+        create_camera_result = create_camera_processes()
+        logger.info(create_camera_result)
 
-        # Process for activating camera number 2
-        camera_opening_process_2 = multiprocessing.Process(target=check_and_launch_cpp_program, args=(2,))
-        cameras_processes.append(camera_opening_process_2)
-
-        try: 
-            # Activates all camera processes.
-            result, status_code = activate_all_cameras_processes(cameras_processes)
-
-            logger.info("result: ", result)
-
-            # Check the status code and take further actions
-            if status_code == 200:
-                logger.info("Activation was successful.")
-            else:
-                logger.error("Error occurred during activation.")
-
-        except Exception as e:
-            # Handle any other exceptions that might occur
-            logger.error(f"Error: {e}")
+        # Activates all camera processes managed by the CameraManager.
+        activate_camera_result = activate_all_cameras()
+        if activate_camera_result == 200:
+            logger.info("All cameras have been activated successfully!")
+        else:
+            logger.error("Error cameras activated: %s", activate_camera_result)
+        
 
         # Start the process to listen to S3 events
         # listen_to_s3_events_process = multiprocessing.Process(target=listen_to_s3_events, args=(s3_client, threads, start_event, queue))
@@ -477,24 +490,24 @@ def main():
     except KeyboardInterrupt:
         logger.info("Script interrupted. Performing cleanup...")
         # Stop the threads when interrupted
-        stop_threads(threads)
-        # Terminate processes
-        for process in cameras_processes:
-            process.terminate()
-        # Join processes
-        for process in cameras_processes:
-            process.join()
+        threads_manager.stop_threads()
+
+        # Change these lines in your main function
+        for process in camera_manager.cameras_processes:
+            if process is not None:
+                if process.is_alive():
+                    logger.info(f"closing process: {process}")
+
+                    # Terminate processes
+                    process.terminate()
+
+                    # Join processes
+                    process.join()
 
     finally:
-        # Cleanup: Terminate processes
-        if start_process:
-            start_process.terminate()
-        if monitor_process:
-            monitor_process.terminate()
         logger.info("Script exiting.")
 
-        
+
 # Use the if __name__ == "__main__" block to run the script
 if __name__ == "__main__":
-    # asyncio.run(main())
     main()

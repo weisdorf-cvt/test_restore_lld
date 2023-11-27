@@ -127,17 +127,15 @@ class ThreadManager:
             flask_thread = threading.Thread(target=start_flask_app_thread, daemon=True, args=(self.app,), name="flask-thread")
             self.threads.append(flask_thread)
 
-            # Add thread for creating S3 connection
-            # s3_connection_thread = threading.Thread(target=create_s3_connection_thread, daemon=True, args=("your_access_key", "your_secret_key", "your_region"), name="s3-connection-thread")
-            # threads.append(s3_connection_thread)
-
             # Add thread for sending periodic messages
-            periodic_thread = threading.Thread(target=send_periodic_message_thread, daemon=True, args=(self.s3_client, self.sys_conf["cloud_endpoint"], self.sys_conf["device_id"], self.sys_conf["s3_bucket_name"], self.sys_conf["s3_object_key"]), name="periodic_thread")
+            periodic_thread = threading.Thread(target=send_periodic_message_thread, daemon=True, args=(self.s3_client, self.sys_conf["cloud_endpoint"], self.sys_conf["device_id"], self.sys_conf["s3_bucket_name"]), name="periodic_thread")
             self.threads.append(periodic_thread)
             
             # Add thread for receive_messages
-            receive_messages_thread = threading.Thread(target=run_async_function, args=(receive_messages, "images", "errors", self.sys_conf["s3_client"], self.sys_conf["s3_bucket_name"], self.sys_conf["cloud_endpoint"]), daemon=True, name="receive-messages-thread")
+            receive_messages_thread = threading.Thread(target=run_async_function, args=(receive_messages, "images", "errors", self.s3_client, self.sys_conf["s3_bucket_name"], self.sys_conf["cloud_endpoint"]), daemon=True, name="receive-messages-thread")
             self.threads.append(receive_messages_thread)
+
+            print(self.threads)
 
             return {"status": "success", "message": "Initialized all threads"}, 200
 
@@ -151,9 +149,10 @@ class ThreadManager:
         Start a separate process to start threads.
         """
         # Create a multiprocessing process to run monitor_threads
+        print("\n")
+        self.logger.info("starting threads...")
         self.start_process = multiprocessing.Process(target=self.start_threads)
         self.start_process.start()
-        self.logger.info("starting threads...")
 
     # Start threads from the provided list.
     def start_threads(self):
@@ -164,6 +163,9 @@ class ThreadManager:
             dict: Status and message.
         """
         try:
+            for thread in self.threads:
+                self.logger.info(f"started: {thread.name} \n")
+
             for thread in self.threads:
                 thread.start()
                 self.logger.info(f"Thread {thread.name} is running!\n")
@@ -180,9 +182,9 @@ class ThreadManager:
         Start a separate process to monitor and restart threads.
         """
         # Create a multiprocessing process to run monitor_threads
+        self.logger.info("monitoring threads...\n")
         self.monitor_process = multiprocessing.Process(target=self.monitor_threads_process)
         self.monitor_process.start()
-        self.logger.info("monitoring threads...")
 
     # Monitor and restart threads if needed.
     def monitor_threads_process(self):

@@ -1,12 +1,10 @@
 import json
 import multiprocessing
-import threading
 import time
 import socket
 import logging
 import psutil
 import requests
-import boto3
 import configparser
 import os
 from flask import Flask, request, jsonify
@@ -15,14 +13,15 @@ from botocore.exceptions import NoCredentialsError
 from concurrent_log_handler import ConcurrentRotatingFileHandler
 from botocore.exceptions import NoCredentialsError
 from requests.exceptions import RequestException, ConnectionError
+from multiprocessing import Manager
 
 # Import the functions from the files
 from processes import monitor_threads, start_threads, stop_threads, listen_to_s3_events
 from docker_functions import check_and_start_docker_container
-from threads import update_connection_status_thread, start_flask_app_thread, create_s3_connection_thread, send_periodic_message_thread, receive_messages, run_async_function
+from threads import update_connection_status_thread, start_flask_app_thread, send_periodic_message_thread, receive_messages, run_async_function
 from camera_manager import CameraManager
 from threads_manager import ThreadManager
-
+from s3_cliant_manager import S3ClientManager
 # Global flag to indicate threads should stop
 stop_threads_flag = False
 
@@ -51,10 +50,12 @@ We load the Key from the Env Variable.
 Consider a logic that will load the requested Keys/token before usage. 
 '''
 # Global variable to store the `s3_client`
-s3_client = None
+s3_client = S3ClientManager()
+logger.info(s3_client)
 
-# Your s3 object key
-s3_object_key = 'server_health_info.json'  # You can adjust the object key as needed
+# Initialize a manager to create shared objects
+manager = Manager()
+shared_data = manager.dict()
 
 # Initialize app as a global variable
 app = Flask(__name__)
@@ -260,8 +261,14 @@ def close_all_cameras_endpoint():
     Returns:
         JSON: A JSON response containing the status and message.
     """
-    return camera_manager.close_all_cameras_processes()
-
+    try:
+        # Assuming cameras_manager is an instance of your CameraManager class
+        result = camera_manager.close_all_cameras_processes()
+        return result
+    except Exception as e:
+        # Log any exceptions that occur during the process termination
+        app.logger.error(f"Error in close_cameras endpoint: {e}")
+        return {"status": "error", "message": f"Error in close_cameras endpoint: {e}"}, 500
 
 # Endpoint to activate a camera process by index
 @app.route('/activate_camera/<int:index>', methods=['POST'])
@@ -407,11 +414,6 @@ def main():
     global sys_conf  # Use the global variable
     global camera_manager
 
-    # Declare the variable here
-    start_process = None
-    monitor_process = None
-    receive_messages_thread = None  
-
     config_path = "~/Projects/Dodrio-local-server/Dodrio-local-server/pythonic_sender/config.conf"
     expanded_path = os.path.abspath(os.path.expanduser(config_path))
     logger.info(f"Absolute path to config file: {expanded_path}")
@@ -502,17 +504,7 @@ def main():
                     # Join processes
                     process.join()
 
-
-        # 
-        # for process in camera_manager.cameras_processes:
-        #     if process is not None:
-
     finally:
-        # Cleanup: Terminate processes
-        if start_process:
-            start_process.terminate()
-        if monitor_process:
-            monitor_process.terminate()
         logger.info("Script exiting.")
 
 

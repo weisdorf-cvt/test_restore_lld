@@ -16,12 +16,11 @@ from requests.exceptions import RequestException, ConnectionError
 from multiprocessing import Manager
 
 # Import the functions from the files
-from processes import monitor_threads, start_threads, stop_threads, listen_to_s3_events
-from threads import update_connection_status_thread, start_flask_app_thread, send_periodic_message_thread, receive_messages, run_async_function
 from camera_manager import CameraManager
 from threads_manager import ThreadManager
 from s3_cliant_manager import S3ClientManager
 from docker_container_manager import DockerContainerManager
+from server_manager import ServerManager
 
 # Global flag to indicate threads should stop
 stop_threads_flag = False
@@ -58,9 +57,6 @@ logger.info(s3_client)
 manager = Manager()
 shared_data = manager.dict()
 
-# Initialize app as a global variable
-app = Flask(__name__)
-
 # Variable to track connection status
 connection_status = False
 
@@ -70,9 +66,9 @@ sys_conf = None
 # Instantiate the CameraManager class
 camera_manager = CameraManager()
 
-# Declare threads as a global variable
-threads = []
-
+# Initialize app as a global variable
+app = Flask(__name__)
+server_manager = ServerManager(app, camera_manager)
 
 # Sends a POST request to a specified endpoint with the computer's IP address.
 def send_IP_to_cloud(action, url):
@@ -149,162 +145,6 @@ def read_config(file_path):
         error_message = f"Failed to read configuration: {e}"
         logger.error(error_message)
         return {"status": "error", "message": error_message}
-
-
-# Handles incoming POST requests to the '/control' endpoint.
-@app.route('/control', methods=['POST'])
-def control():
-    """
-    Handles incoming POST requests to the '/control' endpoint.
-
-    Returns:
-        flask.Response: A JSON response indicating the status of the request.
-    """
-    data = request.get_json()
-    action = data.get('action')
-
-    if action:
-        result = send_IP_to_cloud(action)
-        return jsonify({'result': result})
-    else:
-        return jsonify({'error': 'Invalid request'})
-
-
-# Endpoint to get detailed system information
-@app.route('/system-info', methods=['GET'])
-def system_info():
-    """
-    Endpoint to get detailed system information.
-
-    Returns:
-        dict: System information.
-    """
-    cpu_percent = psutil.cpu_percent()
-    memory_info = psutil.virtual_memory()
-    disk_usage = psutil.disk_usage('/')
-
-    total_memory_bytes = memory_info.total
-
-    # Convert total memory from bytes to gigabytes, megabytes, and bytes
-    total_memory_gb = total_memory_bytes / (1024 ** 3)  # Bytes to Gigabytes
-    total_memory_mb = total_memory_bytes / (1024 ** 2)  # Bytes to Megabytes
-    total_memory_bytes_remainder = total_memory_bytes % (1024 ** 2)  # Remaining bytes
-
-    # Format memory values with two decimal places
-    total_memory_gb_formatted = '{:.2f}'.format(total_memory_gb)
-    total_memory_mb_formatted = '{:.2f}'.format(total_memory_mb)
-    total_memory_bytes_remainder_formatted = '{:.2f}'.format(total_memory_bytes_remainder)
-
-    return jsonify({
-        'cpu_percent': cpu_percent,
-        'memory_info': {
-            'total_memory_gb': total_memory_gb_formatted,
-            'total_memory_mb': total_memory_mb_formatted,
-            'total_memory_bytes_remainder': total_memory_bytes_remainder_formatted,
-            'memory_percent': '{:.2f}'.format(memory_info.percent),
-        },
-        'disk_usage': {
-            'total_disk_space': disk_usage.total,
-            'used_disk_space': disk_usage.used,
-            'free_disk_space': disk_usage.free,
-            'disk_percent': disk_usage.percent,
-        }
-        # Add more details as needed
-    })
-
-'''
-@Review:Ben
-------------
-Check inside docker_functions.py 
-And fix message. 
-'''
-# Route to run the Docker container
-@app.route('/run_docker_container', methods=['POST'])
-def run_docker_container():
-    """
-    Endpoint to run the docker container.
-
-    Returns:
-        tuple: A tuple containing a JSON response and HTTP status code.
-    """
-    # Run the docker container
-    # subprocess.Popen(['../build/main', 'decklink', '0'])
-    check_and_start_docker_container()
-    #REVIEW---------TOFIX----- its docker not C++
-    return jsonify({'message': 'C++ output file launched'}), 200
-
-
-# Endpoint to activate all camera processes
-@app.route('/activate_all_cameras', methods=['POST'])
-def activate_all_cameras_endpoint():
-    """
-    Activates all camera processes.
-
-    Activates all camera processes using the 'activate_all_cameras_processes' function.
-    Handles errors and logs messages accordingly.
-
-    Returns:
-        JSON: A JSON response containing the status and message.
-    """
-    logger.info(camera_manager.cameras_processes)
-    return camera_manager.activate_all_cameras_processes()
-
-
-# Endpoint to close all camera processes
-@app.route('/close_all_cameras', methods=['POST'])
-def close_all_cameras_endpoint():
-    """
-    Closes all camera processes.
-
-    Closes all camera processes using the 'close_all_cameras_processes' function.
-    Handles errors and logs messages accordingly.
-
-    Returns:
-        JSON: A JSON response containing the status and message.
-    """
-    try:
-        # Assuming cameras_manager is an instance of your CameraManager class
-        result = camera_manager.close_all_cameras_processes()
-        return result
-    except Exception as e:
-        # Log any exceptions that occur during the process termination
-        app.logger.error(f"Error in close_cameras endpoint: {e}")
-        return {"status": "error", "message": f"Error in close_cameras endpoint: {e}"}, 500
-
-# Endpoint to activate a camera process by index
-@app.route('/activate_camera/<int:index>', methods=['POST'])
-def activate_camera_by_index_endpoint(index):
-    """
-    Activates a camera process by index.
-
-    Activates the camera process at the specified index using the 'activate_camera_process_by_index' function.
-    Handles errors and logs messages accordingly.
-
-    Parameters:
-        - index (int): Index of the camera process.
-
-    Returns:
-        JSON: A JSON response containing the status and message.
-    """
-    return camera_manager.activate_camera_by_index(index)
-
-
-# Endpoint to close a camera process by index
-@app.route('/close_camera/<int:index>', methods=['POST'])
-def close_camera_by_index_endpoint(index):
-    """
-    Closes a camera process by index.
-
-    Closes the camera process at the specified index using the 'close_camera_process_by_index' function.
-    Handles errors and logs messages accordingly.
-
-    Parameters:
-        - index (int): Index of the camera process.
-
-    Returns:
-        JSON: A JSON response containing the status and message.
-    """
-    return camera_manager.close_camera_by_index(index)
 
 
 # Send results to a cloud endpoint.

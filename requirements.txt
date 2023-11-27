@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 absl-py==1.4.0
 aio-pika==9.3.0
 aiormq==6.7.7
@@ -127,3 +128,8 @@ wcwidth==0.2.6
 Werkzeug==3.0.1
 wrapt==1.15.0
 yarl==1.9.2
+=======
+version https://git-lfs.github.com/spec/v1
+oid sha256:da004329d7f9f8b9e857452b4288baa5c14d9018a9c4f71e55fbb18aff9dd52c
+size 489
+>>>>>>> dev-code_review

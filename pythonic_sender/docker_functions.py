@@ -5,7 +5,14 @@ import subprocess
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-
+'''
+@Review:Ben
+------------
+We need to create a docker image or to use some other logic to run the docker image. 
+Explanation: 
+we run the docker by the Image ID and not by some other identification which will result inconsistent Image ID when
+downloading the Image. 
+'''
 # Check if the Docker container is running, and start it if not.
 def check_and_start_docker_container():
     """

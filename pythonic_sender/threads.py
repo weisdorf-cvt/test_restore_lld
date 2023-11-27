@@ -8,7 +8,6 @@ import threading
 import time
 from flask import Flask
 import requests
-import boto3
 from aio_pika import connect_robust, ExchangeType, IncomingMessage, Message
 from requests.exceptions import RequestException, ConnectionError
 from botocore.exceptions import NoCredentialsError
@@ -118,53 +117,8 @@ def start_flask_app_thread(app):
 
 ########### thread3 ###########
 
-# Creates and returns an S3 client.
-async def create_s3_client(access_key_id, secret_access_key, region_name):
-    """
-    Creates and returns an S3 client.
-
-    Args:
-        access_key_id (str): AWS access key ID.
-        secret_access_key (str): AWS secret access key.
-        region_name (str): AWS region name.
-
-    Returns:
-        boto3.client: An instance of the S3 client.
-    """
-    return boto3.client('s3', aws_access_key_id=access_key_id, aws_secret_access_key=secret_access_key, region_name=region_name)
-
-# New thread function for creating S3 connection
-def create_s3_connection_thread(access_key_id, secret_access_key, region_name):
-    """
-    Thread function for creating an S3 connection.
-
-    Args:
-        access_key_id (str): AWS access key ID.
-        secret_access_key (str): AWS secret access key.
-        region_name (str): AWS region name.
-
-    Returns:
-        bool: Success status.
-        boto3.client: An instance of the S3 client.    
-    """
-
-    global s3_client  # Access the global variable
-    success = False
-
-    try:
-        s3_client = asyncio.run(create_s3_client(access_key_id, secret_access_key, region_name))
-        logger.info("S3 client created successfully.")
-        success = True
-    except Exception as e:
-        logger.error(f"Failed to create S3 client: {e}")
-
-    return success, s3_client
-
-
-########### thread4 ###########
-
 # Function to send a periodic message to the cloud about the server's health.
-def send_periodic_message_thread(s3_client, cloud_endpoint, device_id, s3_bucket_name, s3_object_key):
+def send_periodic_message_thread(s3_client, cloud_endpoint, device_id, s3_bucket_name):
     """
     Function to send a periodic message to the cloud about the server's health.
 
@@ -175,8 +129,10 @@ def send_periodic_message_thread(s3_client, cloud_endpoint, device_id, s3_bucket
         cloud_endpoint (str): The endpoint to send data to in the cloud.
         device_id (str): Unique identifier for the server or device.
         s3_bucket_name (str): The name of the S3 bucket to upload health information to.
-        s3_object_key: Your s3 object key
     """
+    # Your s3 object key
+    s3_object_key = 'server_health_info.json'  # You can adjust the object key as needed
+
     while True:
         try:
              # Collect information about the server and system
@@ -227,31 +183,7 @@ def send_periodic_message_thread(s3_client, cloud_endpoint, device_id, s3_bucket
             logger.error(f"An error occurred: {e}")
 
 
-########### thread5 ###########
-
-def check_and_launch_cpp_program_thread():
-    """
-    Function to check and launch the C++ program in a separate thread.
-
-    This function encapsulates the call to the check_and_launch_cpp_program function,
-    logging the success status and associated message.
-
-    Returns:
-    None
-    """
-    try:
-        # Call the check_and_launch_cpp_program function
-        success, message = check_and_launch_cpp_program()
-
-        # Log the result
-        logger.info(f"Success: {success}, Message: {message}")
-
-    except Exception as e:
-        # Log any exceptions that might occur during execution
-        logger.error(f"An error occurred: {e}")
-
-
-########### thread6 ###########
+########### thread4 ###########
 
 # Run an asynchronous function in a dedicated event loop.
 def run_async_function(async_function, *args):

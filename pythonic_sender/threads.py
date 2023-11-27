@@ -12,7 +12,6 @@ from aio_pika import connect_robust, ExchangeType, IncomingMessage, Message
 from requests.exceptions import RequestException, ConnectionError
 from botocore.exceptions import NoCredentialsError
 import psutil
-from cpp_functions import check_and_launch_cpp_program
 import traceback
 from concurrent_log_handler import ConcurrentRotatingFileHandler
 import asyncio

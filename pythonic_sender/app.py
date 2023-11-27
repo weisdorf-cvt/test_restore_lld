@@ -244,6 +244,7 @@ def activate_all_cameras_endpoint():
     Returns:
         JSON: A JSON response containing the status and message.
     """
+    logger.info(camera_manager.cameras_processes)
     return camera_manager.activate_all_cameras_processes()
 
 
@@ -354,17 +355,17 @@ def worker_thread(thread_name):
 
 
 # Creates camera processes using the CameraManager.
-def create_camera_processes(camera_manager, num_processes=3):
+def create_camera_processes( num_processes=3):
     """
     Creates camera processes using the CameraManager.
 
     Parameters:
-        - camera_manager (CameraManager): An instance of the CameraManager class.
         - num_processes (int): The number of camera processes to create. Default is 3.
 
     Returns:
         dict: Status and message.
     """
+    global camera_manager
     try:
         # Create camera processes
         for index in range(num_processes):
@@ -377,20 +378,19 @@ def create_camera_processes(camera_manager, num_processes=3):
 
 
 # Activates all camera processes managed by the CameraManager.
-def activate_all_cameras(camera_manager):
+def activate_all_cameras():
     """
     Activates all camera processes managed by the CameraManager.
-
-    Parameters:
-        - camera_manager (CameraManager): An instance of the CameraManager class.
 
     Returns:
         dict: Status and message.
     """
+    global camera_manager
     try:
         # Activate all camera processes
         activation_result = camera_manager.activate_all_cameras_processes()
         logger.info(activation_result)
+        logger.info(camera_manager.cameras_processes)
         return {"status": "success", "message": "Activated all cameras"}, 200
     except Exception as e:
         # Handle any other exceptions that might occur
@@ -460,11 +460,11 @@ def main():
         threads_manager.start_monitoring_process()
 
         # Creates camera processes using the CameraManager.
-        create_camera_result = create_camera_processes(camera_manager)
+        create_camera_result = create_camera_processes()
         logger.info(create_camera_result)
 
         # Activates all camera processes managed by the CameraManager.
-        activate_camera_result = activate_all_cameras(camera_manager)
+        activate_camera_result = activate_all_cameras()
         if activate_camera_result == 200:
             logger.info("All cameras have been activated successfully!")
         else:
@@ -489,13 +489,23 @@ def main():
         logger.info("Script interrupted. Performing cleanup...")
         # Stop the threads when interrupted
         threads_manager.stop_threads()
+
         # Change these lines in your main function
-        # Terminate processes
         for process in camera_manager.cameras_processes:
-            process.terminate()
-        # Join processes
-        for process in camera_manager.cameras_processes:
-            process.join()
+            if process is not None:
+                if process.is_alive():
+                    logger.info(f"closing process: {process}")
+
+                    # Terminate processes
+                    process.terminate()
+
+                    # Join processes
+                    process.join()
+
+
+        # 
+        # for process in camera_manager.cameras_processes:
+        #     if process is not None:
 
     finally:
         # Cleanup: Terminate processes

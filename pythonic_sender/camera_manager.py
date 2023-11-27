@@ -103,6 +103,7 @@ class CameraManager:
         """
         try:
             for process in self.cameras_processes:
+                self.logger.info(process)
                 process.start()
             return {"status": "success", "message": "Activated all cameras"}, 200
         except Exception as e:

@@ -17,11 +17,12 @@ from multiprocessing import Manager
 
 # Import the functions from the files
 from processes import monitor_threads, start_threads, stop_threads, listen_to_s3_events
-from docker_functions import check_and_start_docker_container
 from threads import update_connection_status_thread, start_flask_app_thread, send_periodic_message_thread, receive_messages, run_async_function
 from camera_manager import CameraManager
 from threads_manager import ThreadManager
 from s3_cliant_manager import S3ClientManager
+from docker_container_manager import DockerContainerManager
+
 # Global flag to indicate threads should stop
 stop_threads_flag = False
 
@@ -439,10 +440,13 @@ def main():
         result_message = send_IP_to_cloud(action_to_send, cloud_endpoint)
         logger.info(result_message)
 
-        # Check and start the Docker container
-        success, message = check_and_start_docker_container()
+        # Initialize DockerContainerManager
+        docker_manager = DockerContainerManager()
+
+        # Use check_and_start_docker_container method
+        success, message = docker_manager.check_and_start_docker_container()
         logger.info(f"Success: {success}, Message: {message}")
-        
+
         # Create an event to signal when threads have been started
         start_event = multiprocessing.Event()
 

@@ -79,7 +79,7 @@ cd dodrio-local-server/pythonic_sender
 And finally type the following command:
 
 ```bash
-pyinstaller --add-binary "./main:." --add-binary "./build/main:." app.py
+pyinstaller --add-binary "./main:." --add-data "./build:./build" --exclude-module build app.py
 ```
 
 This will create a folder called dist. Inside it is a folder named app in which you can find the executable file.

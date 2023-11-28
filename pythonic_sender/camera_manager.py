@@ -190,7 +190,7 @@ class CameraManager:
             # Check if the C++ program is running
             if not subprocess.run(['pgrep', '-f', f'./main decklink {index}'], capture_output=True).stdout.strip():
                 # If not running, launch the C++ program
-                subprocess.run(['../build/main', 'decklink', str(index)])
+                subprocess.run(['./build/main', 'decklink', str(index)])
                 return True, f"C++ program at index {index} launched successfully."
             else:
                 return False, f"C++ program at index {index} is already running."

@@ -2,6 +2,7 @@ import logging
 import os
 import multiprocessing
 import subprocess
+import sys
 from concurrent_log_handler import ConcurrentRotatingFileHandler
 
 class CameraManager:
@@ -188,13 +189,24 @@ class CameraManager:
         """
         try:
             # Check if the C++ program is running
-            if not subprocess.run(['pgrep', '-f', f'./main decklink {index}'], capture_output=True).stdout.strip():
+            main_path = "main"
+            build_path = "build/main"
+
+            if getattr(sys, 'frozen', False):
+                # If running in a PyInstaller bundle, adjust the paths
+                main_path = os.path.join(sys._MEIPASS, main_path)
+                build_path = os.path.join(sys._MEIPASS, build_path)
+            else:
+                # If running as a script, adjust the paths based on the script location
+                main_path = os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), main_path)
+                build_path = os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), build_path)
+
+            if not subprocess.run(['pgrep', '-f', f'{main_path} decklink {index}'], capture_output=True).stdout.strip():
                 # If not running, launch the C++ program
-                subprocess.run(['./build/main', 'decklink', str(index)])
+                subprocess.run([build_path, 'decklink', str(index)])
                 return True, f"C++ program at index {index} launched successfully."
             else:
                 return False, f"C++ program at index {index} is already running."
         except subprocess.CalledProcessError as e:
             self.logger.error(f"Error checking and launching C++ program at index {index}: {e}")
             return False, f"Error checking and launching C++ program at index {index}: {e}"
-

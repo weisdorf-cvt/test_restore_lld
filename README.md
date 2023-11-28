@@ -62,6 +62,28 @@ python app.py
 
 This will start the local server. Visit `http://localhost:5000` in your browser to access the application.
 
+## Compiling to Executable
+
+In order to compile the project into an executable file, the pyinstaller library must be installed using the command:
+
+```bash
+pip install pyinstaller
+```
+
+Navigate to this path in the project using the command:
+
+```bash
+cd dodrio-local-server/pythonic_sender
+```
+
+And finally type the following command:
+
+```bash
+pyinstaller --add-binary "./main:." --add-binary "./build/main:." app.py
+```
+
+This will create a folder called dist. Inside it is a folder named app in which you can find the executable file.
+
 ## Contributing
 
 Feel free to contribute to this project. Fork the repository, make your changes, and submit a pull request.

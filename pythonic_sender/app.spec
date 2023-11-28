@@ -5,12 +5,12 @@ a = Analysis(
     ['app.py'],
     pathex=[],
     binaries=[('./main', '.')],
-    datas=[('./build', 'build')],
+    datas=[('./build', './build')],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=[],
+    excludes=['build'],
     noarchive=False,
 )
 pyz = PYZ(a.pure)

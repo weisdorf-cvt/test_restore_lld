@@ -16,5 +16,8 @@ config.conf
 # Ignore a directory named "secrets"
 secrets/
 
+# Ignore a directory named "dist"
+dist/
+
 # Ignore a directory named "build"
 build/

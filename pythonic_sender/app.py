@@ -203,7 +203,7 @@ def worker_thread(thread_name):
 
 
 # Creates camera processes using the CameraManager.
-def create_camera_processes( num_processes=3):
+def create_camera_processes( num_processes=2):
     """
     Creates camera processes using the CameraManager.
 

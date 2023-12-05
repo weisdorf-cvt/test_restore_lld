@@ -392,7 +392,7 @@ def process_message_udp(message: IncomingMessage, s3_client, s3_bucket_name, clo
                 json_data = json.dumps(data)
 
                 # Form the UDP address and port
-                udp_address = '127.0.0.1'  # Update with your actual UDP server address
+                udp_address = '10.147.17.134'  # Update with your actual UDP server address
                 udp_port = 5002  # Update with your actual UDP server port
 
                 # Send the data using UDP

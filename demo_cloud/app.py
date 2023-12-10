@@ -59,7 +59,7 @@ def handle_udp_message():
     global message_count, total_message_weight, start_time
 
     udp_socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    udp_port = 5002  # Choose a different port for UDP communication
+    udp_port = 5003  # Choose a different port for UDP communication
     udp_socket.bind(('10.147.17.134', udp_port))
 
     try:

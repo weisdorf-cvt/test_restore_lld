@@ -66,6 +66,8 @@ def handle_udp_message():
         while True:
             data, addr = udp_socket.recvfrom(1024)  # Adjust buffer size as needed
 
+            logger.info(data)
+
              # Update counters
             message_count += 1
 

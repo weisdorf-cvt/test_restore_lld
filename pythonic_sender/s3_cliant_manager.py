@@ -30,7 +30,7 @@ class S3ClientManager:
             print("Failed to establish an S3 connection.")
                 
     """
-
+    # Initializes the S3ClientManager.
     def __init__(self, log_file='./s3_client.log'):
         """
         Initializes the S3ClientManager.
@@ -41,6 +41,7 @@ class S3ClientManager:
         self._configure_logging(log_file)
         self.s3_client = "S3_cliant"
 
+    # Configures logging for the S3 client manager.
     def _configure_logging(self, log_file):
         """
         Configures logging for the S3 client manager.
@@ -62,6 +63,7 @@ class S3ClientManager:
         self.logger.addHandler(file_handler)
         self.logger.setLevel(logging.INFO)  # Set the desired logging level
 
+    # Creates and returns an S3 client.
     def create_s3_client(self, access_key_id, secret_access_key, region_name):
         """
         Creates and returns an S3 client.
@@ -83,6 +85,7 @@ class S3ClientManager:
             self.logger.error(f"Failed to create S3 client: {e}")
             return None
 
+    # Creates an S3 connection and returns the success status and the S3 client instance.
     def create_s3_connection(self, access_key_id, secret_access_key, region_name):
         """
         Creates an S3 connection and returns the success status and the S3 client instance.

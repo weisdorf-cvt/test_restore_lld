@@ -1,3 +1,4 @@
+import asyncio
 import json
 import multiprocessing
 import time
@@ -247,7 +248,7 @@ def activate_all_cameras():
 
 
 # Main function to run the program.
-def main():
+async def main():
     """
     Main function to run the program.
     """
@@ -354,4 +355,4 @@ def main():
 
 # Use the if __name__ == "__main__" block to run the script
 if __name__ == "__main__":
-    main()
+    asyncio.run(main())

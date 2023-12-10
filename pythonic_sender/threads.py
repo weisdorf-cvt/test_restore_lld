@@ -354,7 +354,7 @@ async def process_message_websocket(message, s3_client, s3_bucket_name, cloud_en
 
 
 # Processes an incoming message by sending it using the TCP protocol.
-def process_message(message: IncomingMessage, s3_client, s3_bucket_name, cloud_endpoint) -> None:
+def process_message_tcp(message: IncomingMessage, s3_client, s3_bucket_name, cloud_endpoint) -> None:
     """
     Processes an incoming message by sending it using the TCP protocol.
 

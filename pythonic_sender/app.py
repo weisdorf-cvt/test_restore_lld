@@ -44,12 +44,7 @@ logger = logging.getLogger(__name__)
 logger.addHandler(file_handler)
 logger.setLevel(logging.INFO)  # Set the desired logging level
 
-'''
-@Review:Ben
-------------
-We load the Key from the Env Variable. 
-Consider a logic that will load the requested Keys/token before usage. 
-'''
+
 # Global variable to store the `s3_client`
 s3_client = S3ClientManager()
 logger.info(s3_client)

@@ -28,6 +28,9 @@ class ThreadManager:
 
         setup_logger(self, log_file):
             Configures the logger with a file handler for logging events.
+
+        def run_handle_connection():    
+            run the handle_connection function in a separate thread.
             
         initialize_threads(self):
             Initializes and adds threads to the global list.

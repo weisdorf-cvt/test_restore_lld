@@ -1,11 +1,13 @@
+import asyncio
 import os
 import threading
 import multiprocessing
 import time
 import logging
 from concurrent_log_handler import ConcurrentRotatingFileHandler
+import websockets
 
-from threads import receive_messages, run_async_function, send_periodic_message_thread, start_flask_app_thread, update_connection_status_thread
+from threads import receive_messages, run_async_function, send_periodic_message_thread, start_flask_app_thread, update_connection_status_thread, handle_connection
 
 class ThreadManager:
     """
@@ -110,6 +112,46 @@ class ThreadManager:
         self.logger.addHandler(file_handler)
         self.logger.setLevel(logging.INFO)  # Set the desired logging level
 
+    # Function to run the handle_connection function in a separate thread.
+    def run_handle_connection():
+        """
+        Function to run the handle_connection function in a separate thread.
+
+        This function creates a new asyncio event loop and sets it as the current event loop.
+        It then sets up a WebSocket server using the websockets library, binding it to a specific
+        IP address and port. The handle_connection function is specified as the callback function
+        to handle incoming WebSocket connections.
+
+        Note:
+            The handle_connection function is assumed to be defined elsewhere in the code.
+
+        The event loop runs until the WebSocket server is complete, handling incoming connections
+        and managing communication with connected clients.
+
+        Example:
+            To use this function in a separate thread, create a threading.Thread object with
+            target=run_handle_connection and start the thread.
+
+            Example:
+            ```python
+            handle_connection_thread = threading.Thread(target=run_handle_connection)
+            handle_connection_thread.start()
+            ```
+
+        """
+        loop = asyncio.new_event_loop()  # Create a new asyncio event loop
+        asyncio.set_event_loop(loop)      # Set the new event loop as the current event loop
+
+        # Set up a WebSocket server with the handle_connection function as the callback
+        server = websockets.serve(
+            handle_connection,
+            "10.147.17.134",  # IP address to bind to
+            5002              # Port number
+        )
+
+        loop.run_until_complete(server)  # Run until the server is complete
+        loop.run_forever()               # Continue running the event loop indefinitely
+
     # Initializes and adds threads to the global list.
     def initialize_threads(self):
         """
@@ -134,6 +176,10 @@ class ThreadManager:
             # Add thread for receive_messages
             receive_messages_thread = threading.Thread(target=run_async_function, args=(receive_messages, "images", "errors", self.s3_client, self.sys_conf["s3_bucket_name"], self.sys_conf["cloud_endpoint"]), daemon=True, name="receive-messages-thread")
             self.threads.append(receive_messages_thread)
+
+            # Create a thread to run handle_connection
+            handle_connection_thread = threading.Thread(target=self.run_handle_connection, daemon=True, name="handle_connection_thread")
+            self.threads.append(handle_connection_thread)
 
             print(self.threads)
 

@@ -250,7 +250,7 @@ async def receive_messages(queue_name: str, error_queue_name: str, s3_client, s3
     await error_queue.bind(error_exchange)
 
     # Set up a callback to process messages as they are received
-    def message_callback(message: IncomingMessage):
+    async def message_callback(message: IncomingMessage):
         """
         Callback function to process incoming messages.
 
@@ -260,7 +260,7 @@ async def receive_messages(queue_name: str, error_queue_name: str, s3_client, s3
         # Process the message
         try:
             # process_message_udp(message, s3_client, s3_bucket_name, cloud_endpoint)
-            process_message_websocket(message, s3_client, s3_bucket_name, cloud_endpoint)
+            await process_message_websocket(message, s3_client, s3_bucket_name, cloud_endpoint)
         except Exception:
             logger.error("Exception in process_message:\n%s", traceback.format_exc())
 
@@ -281,6 +281,76 @@ async def receive_messages(queue_name: str, error_queue_name: str, s3_client, s3
     # Close the channel and connection
     await channel.close()
     await connection.close()
+
+
+# Processes an incoming message by sending it using the WebSocket protocol.
+async def process_message_websocket(message, s3_client, s3_bucket_name, cloud_endpoint):
+    """
+    Processes an incoming message by sending it using the WebSocket protocol.
+
+    Args:
+        message (IncomingMessage): The incoming message.
+        s3_client (boto3.client): An instance of the S3 client.
+        s3_bucket_name (str): The name of the S3 bucket to upload health information to.
+        cloud_endpoint: Cloud endpoint to send the messages.
+    """
+    Does_s3_object_exist = False
+    message_body = message.body
+    message_headers = message.headers
+
+    if connection_status:
+        try:
+            logger.info("Processing message with headers: %s", message_headers)
+
+            if message_headers:
+                # Encode the base64 byte data
+                encoded_message_body = base64.b64encode(message_body).decode("utf-8")
+
+                # Combine headers and body into a dictionary
+                data = {'headers': message_headers, 'body': encoded_message_body}
+
+                # Convert the dictionary to a JSON string
+                json_data = json.dumps(data)
+
+                # Form the WebSocket address
+                ws_address = 'ws://10.147.17.134:5002'  # Update with your actual WebSocket server address
+
+                try:
+                    # Connect to the WebSocket server
+                    async with websockets.connect(ws_address) as ws:
+                        # Send the data using WebSocket
+                        await ws.send(json_data)
+
+                except websockets.exceptions.WebSocketException as e:
+                    logger.error(f"Error connecting to WebSocket server: {e}")
+                    # Handle the connection error as needed
+
+                logger.info("Data sent via WebSocket to %s", ws_address)
+                # Check if s3_object exists
+                if Does_s3_object_exist:
+                    # Use the S3 client to upload the data to an S3 bucket
+                    s3_object_key = f'{message_headers["type"]}/{message_headers["lat"]}_{message_headers["lon"]}.json'
+                    s3_client.upload_fileobj(
+                        BytesIO(json.dumps(message_body).encode('utf-8')),
+                        s3_bucket_name,
+                        s3_object_key
+                    )
+                    logger.info("Data uploaded to S3 successfully")
+
+        except NoCredentialsError:
+            logger.error("AWS credentials not available. Unable to upload data to S3.")
+        except Exception as e:
+            logger.error("Error sending data via WebSocket: %s", e)
+    else:
+        # Handle connection error and publish to the error queue
+        logger.error("CONNECTION ERROR PUBLISHING TO ERROR QUEUE!")
+        error_queue.bind(error_exchange)
+        error_message = Message(body=message_body, headers=message_headers)
+        error_message.expiration = 60
+        error_exchange.publish(error_message, routing_key="errors")
+
+    # Acknowledge the message
+    message.ack()
 
 
 # Processes an incoming message by sending it using the TCP protocol.
@@ -395,7 +465,7 @@ def process_message_udp(message: IncomingMessage, s3_client, s3_bucket_name, clo
 
                 # Form the UDP address and port
                 udp_address = '10.147.17.134'  # Update with your actual UDP server address
-                udp_port = 5002  # Update with your actual UDP server port
+                udp_port = 5003  # Update with your actual UDP server port
 
                 # Send the data using UDP
                 with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as udp_socket:
@@ -432,67 +502,44 @@ def process_message_udp(message: IncomingMessage, s3_client, s3_bucket_name, clo
     message.ack()
 
 
-# Processes an incoming message by sending it using the WebSocket protocol.
-async def process_message_websocket(message, s3_client, s3_bucket_name, cloud_endpoint):
+########### thread5 ###########
+
+
+# Handles a WebSocket connection.
+async def handle_connection(websocket, path):
     """
-    Processes an incoming message by sending it using the WebSocket protocol.
+    Handles a WebSocket connection.
 
-        Args:
-        message (IncomingMessage): The incoming message.
-        s3_client (boto3.client): An instance of the S3 client.
-        s3_bucket_name (str): The name of the S3 bucket to upload health information to.
-        cloud_endpoint: Cloud endpoint to send the messages.
+    Args:
+        websocket (websockets.WebSocketServerProtocol): The WebSocket connection.
+        path (str): The path of the WebSocket connection.
+
+    This function is called whenever a new WebSocket connection is established.
+    It receives the WebSocket connection object and the connection path.
+
+    Inside the function, it enters a loop to continuously wait for messages from the client.
+    Upon receiving a message, you can process it or perform any desired actions.
+
+    If the client closes the connection, the function catches the ConnectionClosedOK exception
+    and prints a message indicating the closure.
+
+    Note:
+        This is a basic example, and you can customize the behavior of this function based on
+        the requirements of your WebSocket application.
     """
-    Does_s3_object_exist = False
-    message_body = message.body
-    message_headers = message.headers
+    print(f"New connection from {websocket.remote_address}")
 
-    if connection_status:
-        try:
-            logger.info("Processing message with headers: %s", message_headers)
+    try:
+        while True:
+            # Wait for a message from the client
+            message = await websocket.recv()
 
-            if message_headers:
-                # Encode the base64 byte data
-                encoded_message_body = base64.b64encode(message_body).decode("utf-8")
+            # Here, you can process the received message or perform any other actions.
 
-                # Combine headers and body into a dictionary
-                data = {'headers': message_headers, 'body': encoded_message_body}
+            # Send a response back to the client
+            response = f"Server received: {message}"
+            await websocket.send(response)
 
-                # Convert the dictionary to a JSON string
-                json_data = json.dumps(data)
-
-                # Form the WebSocket address
-                ws_address = 'ws://10.147.17.134:5002'  # Update with your actual WebSocket server address
-
-                # Connect to the WebSocket server
-                async with websockets.connect(ws_address) as ws:
-                    # Send the data using WebSocket
-                    await ws.send(json_data)
-
-                logger.info("Data sent via WebSocket to %s", ws_address)
-
-                # Check if s3_object exists
-                if Does_s3_object_exist:
-                    # Use the S3 client to upload the data to an S3 bucket
-                    s3_object_key = f'{message_headers["type"]}/{message_headers["lat"]}_{message_headers["lon"]}.json'
-                    s3_client.upload_fileobj(
-                        BytesIO(json.dumps(message_body).encode('utf-8')),
-                        s3_bucket_name,
-                        s3_object_key
-                    )
-                    logger.info("Data uploaded to S3 successfully")
-
-        except NoCredentialsError:
-            logger.error("AWS credentials not available. Unable to upload data to S3.")
-        except Exception as e:
-            logger.error("Error sending data via WebSocket: %s", e)
-    else:
-        # Handle connection error and publish to the error queue
-        logger.error("CONNECTION ERROR PUBLISHING TO ERROR QUEUE!")
-        error_queue.bind(error_exchange)
-        error_message = Message(body=message_body, headers=message_headers)
-        error_message.expiration = 60
-        error_exchange.publish(error_message, routing_key="errors")
-
-    # Acknowledge the message
-    message.ack()
+    except websockets.exceptions.ConnectionClosedOK:
+        # The client has closed the connection
+        print(f"Connection closed by {websocket.remote_address}")

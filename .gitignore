@@ -4,6 +4,9 @@ config.conf
 # Ignore log files
 *.log
 
+# Ignore txt files
+*.txt
+
 # Ignore .lock files
 *.lock
 

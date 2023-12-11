@@ -1,13 +1,11 @@
-import asyncio
 import os
 import threading
 import multiprocessing
 import time
 import logging
 from concurrent_log_handler import ConcurrentRotatingFileHandler
-import websockets
 
-from threads import receive_messages, run_async_function, send_periodic_message_thread, start_flask_app_thread, update_connection_status_thread, handle_connection
+from threads import  start_flask_app_thread, update_connection_status_thread
 
 class ThreadManager:
     """
@@ -16,8 +14,6 @@ class ThreadManager:
     Attributes:
         threads (list): A list to store all the threads managed by the ThreadManager.
         stop_threads_flag (bool): A flag to control the termination of threads.
-        sys_conf (dict): System configuration settings.
-        s3_client: The S3 client instance.
         app: The Flask app instance.
         start_event (multiprocessing.Event): Event to signal when threads have been started.
         queue (multiprocessing.Queue): Queue to wait for threads to be started.
@@ -29,9 +25,6 @@ class ThreadManager:
         setup_logger(self, log_file):
             Configures the logger with a file handler for logging events.
 
-        def run_handle_connection():    
-            run the handle_connection function in a separate thread.
-            
         initialize_threads(self):
             Initializes and adds threads to the global list.
 
@@ -54,8 +47,6 @@ class ThreadManager:
             Stop the monitoring process.
 
     Example usage:
-        sys_conf = {"s3_bucket_name": "your_bucket_name", "device_id": "your_device_id", "cloud_endpoint": "your_cloud_endpoint"}
-        s3_client = # Your S3 client
         app = # Your Flask app
         start_event = multiprocessing.Event()
         queue = multiprocessing.Queue()
@@ -69,13 +60,11 @@ class ThreadManager:
         Stop threads when needed
         thread_manager.stop_threads()
     """
-    def __init__(self, sys_conf, s3_client, app, start_event, queue, log_file='./thread_manager_logs.log'):
+    def __init__(self, app, start_event, queue, log_file='./thread_manager_logs.log'):
         """
         Initializes a ThreadManager instance.
 
         Args:
-            sys_conf (dict): System configuration settings.
-            s3_client: The S3 client instance.
             app: The Flask app instance.
             start_event (multiprocessing.Event): Event to signal when threads have been started.
             queue (multiprocessing.Queue): Queue to wait for threads to be started.
@@ -85,8 +74,6 @@ class ThreadManager:
         """
         self.threads = []
         self.stop_threads_flag = False
-        self.sys_conf = sys_conf
-        self.s3_client = s3_client
         self.app = app
         self.start_event = start_event
         self.queue = queue
@@ -115,46 +102,7 @@ class ThreadManager:
         self.logger.addHandler(file_handler)
         self.logger.setLevel(logging.INFO)  # Set the desired logging level
 
-    # Function to run the handle_connection function in a separate thread.
-    def run_handle_connection():
-        """
-        Function to run the handle_connection function in a separate thread.
-
-        This function creates a new asyncio event loop and sets it as the current event loop.
-        It then sets up a WebSocket server using the websockets library, binding it to a specific
-        IP address and port. The handle_connection function is specified as the callback function
-        to handle incoming WebSocket connections.
-
-        Note:
-            The handle_connection function is assumed to be defined elsewhere in the code.
-
-        The event loop runs until the WebSocket server is complete, handling incoming connections
-        and managing communication with connected clients.
-
-        Example:
-            To use this function in a separate thread, create a threading.Thread object with
-            target=run_handle_connection and start the thread.
-
-            Example:
-            ```python
-            handle_connection_thread = threading.Thread(target=run_handle_connection)
-            handle_connection_thread.start()
-            ```
-
-        """
-        loop = asyncio.new_event_loop()  # Create a new asyncio event loop
-        asyncio.set_event_loop(loop)      # Set the new event loop as the current event loop
-
-        # Set up a WebSocket server with the handle_connection function as the callback
-        server = websockets.serve(
-            handle_connection,
-            "10.147.17.134",  # IP address to bind to
-            5002              # Port number
-        )
-
-        loop.run_until_complete(server)  # Run until the server is complete
-        loop.run_forever()               # Continue running the event loop indefinitely
-
+    
     # Initializes and adds threads to the global list.
     def initialize_threads(self):
         """
@@ -171,18 +119,6 @@ class ThreadManager:
             # Add Flask thread to the list
             flask_thread = threading.Thread(target=start_flask_app_thread, daemon=True, args=(self.app,), name="flask-thread")
             self.threads.append(flask_thread)
-
-            # Add thread for sending periodic messages
-            periodic_thread = threading.Thread(target=send_periodic_message_thread, daemon=True, args=(self.s3_client, self.sys_conf["cloud_endpoint"], self.sys_conf["device_id"], self.sys_conf["s3_bucket_name"]), name="periodic_thread")
-            self.threads.append(periodic_thread)
-            
-            # Add thread for receive_messages
-            receive_messages_thread = threading.Thread(target=run_async_function, args=(receive_messages, "images", "errors", self.s3_client, self.sys_conf["s3_bucket_name"], self.sys_conf["cloud_endpoint"]), daemon=True, name="receive-messages-thread")
-            self.threads.append(receive_messages_thread)
-
-            # Create a thread to run handle_connection
-            handle_connection_thread = threading.Thread(target=self.run_handle_connection, daemon=True, name="handle_connection_thread")
-            self.threads.append(handle_connection_thread)
 
             print(self.threads)
 

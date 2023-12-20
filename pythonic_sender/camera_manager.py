@@ -203,7 +203,6 @@ class CameraManager:
 
             if not subprocess.run(['pgrep', '-f', f'{main_path} decklink {index}'], capture_output=True).stdout.strip():
                 # If not running, launch the C++ program
-                print("\n\n\n\n Current camera index for TESTING ",  index, " | \n\n\n\n\n\n")
                 subprocess.run([build_path, 'decklink', str(index)])
                 return True, f"C++ program at index {index} launched successfully."
             else:

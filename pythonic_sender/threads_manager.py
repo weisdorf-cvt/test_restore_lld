@@ -15,6 +15,7 @@ class ThreadManager:
         threads (list): A list to store all the threads managed by the ThreadManager.
         stop_threads_flag (bool): A flag to control the termination of threads.
         app: The Flask app instance.
+        sys_conf (dict): System configuration settings.
         start_event (multiprocessing.Event): Event to signal when threads have been started.
         queue (multiprocessing.Queue): Queue to wait for threads to be started.
 
@@ -60,11 +61,12 @@ class ThreadManager:
         Stop threads when needed
         thread_manager.stop_threads()
     """
-    def __init__(self, app, start_event, queue, log_file='./thread_manager_logs.log'):
+    def __init__(self, sys_conf, app, start_event, queue, log_file='./thread_manager_logs.log'):
         """
         Initializes a ThreadManager instance.
 
         Args:
+            sys_conf (dict): System configuration settings.
             app: The Flask app instance.
             start_event (multiprocessing.Event): Event to signal when threads have been started.
             queue (multiprocessing.Queue): Queue to wait for threads to be started.
@@ -74,6 +76,7 @@ class ThreadManager:
         """
         self.threads = []
         self.stop_threads_flag = False
+        self.sys_conf = sys_conf
         self.app = app
         self.start_event = start_event
         self.queue = queue
@@ -117,7 +120,7 @@ class ThreadManager:
             self.threads.append(internet_check_thread)
 
             # Add Flask thread to the list
-            flask_thread = threading.Thread(target=start_flask_app_thread, daemon=True, args=(self.app,), name="flask-thread")
+            flask_thread = threading.Thread(target=start_flask_app_thread, daemon=True, args=(self.app, self.sys_conf["host"]), name="flask-thread")
             self.threads.append(flask_thread)
 
             print(self.threads)

@@ -1,4 +1,5 @@
 import asyncio
+import configparser
 import multiprocessing
 import time
 import logging
@@ -14,6 +15,9 @@ from server_manager import ServerManager
 
 # Global flag to indicate threads should stop
 stop_threads_flag = False
+
+# Declare the global variable here
+sys_conf = None
 
 # Configure logging
 log_file = './server_logs.log'
@@ -39,6 +43,35 @@ camera_manager = CameraManager()
 # Initialize app as a global variable
 app = Flask(__name__)
 server_manager = ServerManager(app, camera_manager)
+
+
+# Read configuration values from a configuration file.
+def read_config(file_path):
+    """
+    Read configuration values from a configuration file.
+
+    Parameters:
+        - file_path (str): The path to the configuration file. Default is 'config.conf'.
+
+    Returns:
+        dict: A dictionary containing the configuration values.
+    """
+    try:
+        config = configparser.ConfigParser()
+        config.read(file_path)
+
+        # Extract configuration values into a dictionary
+        sys_conf = {
+            "host": config.get('Credentials', 'HOST'),
+            # Add more configuration values as needed
+        }
+
+        return {"status": "success", "config": sys_conf}
+
+    except Exception as e:
+        error_message = f"Failed to read configuration: {e}"
+        logger.error(error_message)
+        return {"status": "error", "message": error_message}
 
 
 # Creates camera processes using the CameraManager.
@@ -91,9 +124,26 @@ async def main():
     Main function to run the program.
     """
 
+    # Use the global variables
     global camera_manager
+    sys_conf = None
 
     try:
+
+        config_path = "~/Projects/Dodrio-local-server/Dodrio-local-server/pythonic_sender/config.conf"
+        expanded_path = os.path.abspath(os.path.expanduser(config_path))
+        logger.info(f"Absolute path to config file: {expanded_path}")
+
+        result = read_config(expanded_path)
+
+        if result["status"] == "success":
+            sys_conf = result["config"]
+        
+        else:
+            # Handle the error
+            logger.error(result["message"])
+            # Handle the error as needed, e.g., exit the script or use default values
+
 
         # Initialize DockerContainerManager
         docker_manager = DockerContainerManager()
@@ -109,7 +159,7 @@ async def main():
         queue = multiprocessing.Queue()
 
         # Instantiate the ThreadManager class
-        threads_manager = ThreadManager(app, start_event, queue)
+        threads_manager = ThreadManager(sys_conf, app, start_event, queue)
 
         # Initializes and adds threads to the global list.
         threads_manager.initialize_threads()

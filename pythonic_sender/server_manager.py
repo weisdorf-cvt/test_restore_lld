@@ -1,4 +1,7 @@
+import json
 import logging
+import re
+import subprocess
 from flask import Flask, request, jsonify
 import psutil
 
@@ -67,38 +70,89 @@ class ServerManager:
         Returns:
             dict: System information.
         """
-        cpu_percent = psutil.cpu_percent()
-        memory_info = psutil.virtual_memory()
-        disk_usage = psutil.disk_usage('/')
+        try:
+           # Get CPU and GPU temperatures
+            cpu_temp = self.get_cpu_temperature()  # Function to get CPU temperature (explained below)
+            gpu_temp = self.get_gpu_temperature()  # Function to get GPU temperature (explained below)
 
-        total_memory_bytes = memory_info.total
+            cpu_percent = psutil.cpu_percent()
+            memory_info = psutil.virtual_memory()
+            disk_usage = psutil.disk_usage('/')
 
-        # Convert total memory from bytes to gigabytes, megabytes, and bytes
-        total_memory_gb = total_memory_bytes / (1024 ** 3)  # Bytes to Gigabytes
-        total_memory_mb = total_memory_bytes / (1024 ** 2)  # Bytes to Megabytes
-        total_memory_bytes_remainder = total_memory_bytes % (1024 ** 2)  # Remaining bytes
+            total_memory_bytes = memory_info.total
 
-        # Format memory values with two decimal places
-        total_memory_gb_formatted = '{:.2f}'.format(total_memory_gb)
-        total_memory_mb_formatted = '{:.2f}'.format(total_memory_mb)
-        total_memory_bytes_remainder_formatted = '{:.2f}'.format(total_memory_bytes_remainder)
+            # Convert total memory from bytes to gigabytes, megabytes, and bytes
+            total_memory_gb = total_memory_bytes / (1024 ** 3)  # Bytes to Gigabytes
+            total_memory_mb = total_memory_bytes / (1024 ** 2)  # Bytes to Megabytes
+            total_memory_bytes_remainder = total_memory_bytes % (1024 ** 2)  # Remaining bytes
 
-        return jsonify({
-            'cpu_percent': cpu_percent,
-            'memory_info': {
-                'total_memory_gb': total_memory_gb_formatted,
-                'total_memory_mb': total_memory_mb_formatted,
-                'total_memory_bytes_remainder': total_memory_bytes_remainder_formatted,
-                'memory_percent': '{:.2f}'.format(memory_info.percent),
-            },
-            'disk_usage': {
-                'total_disk_space': disk_usage.total,
-                'used_disk_space': disk_usage.used,
-                'free_disk_space': disk_usage.free,
-                'disk_percent': disk_usage.percent,
-            }
-            # Add more details as needed
-        })
+            # Format memory values with two decimal places
+            total_memory_gb_formatted = '{:.2f}'.format(total_memory_gb)
+            total_memory_mb_formatted = '{:.2f}'.format(total_memory_mb)
+            total_memory_bytes_remainder_formatted = '{:.2f}'.format(total_memory_bytes_remainder)
+
+            return jsonify({
+                'temperature_info': {
+                    'cpu_temp': cpu_temp,
+                    'gpu_temp': gpu_temp,
+                },   
+                'cpu_percent': cpu_percent,
+                'memory_info': {
+                    'total_memory_gb': total_memory_gb_formatted,
+                    'total_memory_mb': total_memory_mb_formatted,
+                    'total_memory_bytes_remainder': total_memory_bytes_remainder_formatted,
+                    'memory_percent': '{:.2f}'.format(memory_info.percent),
+                },
+                'disk_usage': {
+                    'total_disk_space': disk_usage.total,
+                    'used_disk_space': disk_usage.used,
+                    'free_disk_space': disk_usage.free,
+                    'disk_percent': disk_usage.percent,
+                }
+                # Add more details as needed
+            })
+        except Exception as e:
+            return jsonify({'error': f"An error occurred: {str(e)}"}), 500
+    
+     # Retrieves GPU temperature from the '/sys/devices/virtual/thermal/thermal_zone1/temp' file.
+    def get_gpu_temperature(self):
+        """
+        Retrieves GPU temperature from the '/sys/devices/virtual/thermal/thermal_zone0/temp' file.
+
+        Returns:
+            float: GPU temperature in Celsius.
+        """
+        try:
+            # Read GPU temperature from the thermal zone file
+            with open("/sys/devices/virtual/thermal/thermal_zone1/temp", "r") as file:
+                temperature_raw = file.read()
+
+            # Convert temperature to degrees Celsius
+            temperature_celsius = float(temperature_raw) / 1000.0
+
+            return temperature_celsius
+        except Exception as e:
+            raise RuntimeError(f"Error reading GPU temperature: {e}")
+
+    # Get the CPU temperature on a Jetson device.
+    def get_cpu_temperature(self):
+        """
+        Get the CPU temperature on a Jetson device.
+
+        Returns:
+            float: CPU temperature in degrees Celsius.
+        """
+        try:
+            # Read CPU temperature from the thermal zone file
+            with open("/sys/devices/virtual/thermal/thermal_zone0/temp", "r") as file:
+                temperature_raw = file.read()
+
+            # Convert temperature to degrees Celsius
+            temperature_celsius = float(temperature_raw) / 1000.0
+
+            return temperature_celsius
+        except Exception as e:
+            raise RuntimeError(f"Error reading CPU temperature: {e}")
 
     # Activates all camera processes.
     def activate_all_cameras_endpoint(self):

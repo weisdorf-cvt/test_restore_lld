@@ -40,10 +40,6 @@ logger.setLevel(logging.INFO)  # Set the desired logging level
 # Instantiate the CameraManager class
 camera_manager = CameraManager()
 
-# Initialize app as a global variable
-app = Flask(__name__)
-server_manager = ServerManager(app, camera_manager)
-
 
 # Read configuration values from a configuration file.
 def read_config(file_path):
@@ -118,6 +114,27 @@ def activate_all_cameras():
         return {"status": "error", "message": f"Error activating all cameras: {e}"}, 500
 
 
+# Activates all camera processes managed by the CameraManager.
+def closing_all_cameras():
+    """
+    closing all camera processes managed by the CameraManager.
+
+    Returns:
+        dict: Status and message.
+    """
+    global camera_manager
+    try:
+        # closing all camera processes
+        activation_result = camera_manager.close_all_cameras_processes()
+        logger.info(activation_result)
+        logger.info(camera_manager.cameras_processes)
+        return {"status": "success", "message": "closing all cameras"}, 200
+    except Exception as e:
+        # Handle any other exceptions that might occur
+        logger.error(f"Error activating all cameras: {e}")
+        return {"status": "error", "message": f"Error closing all cameras: {e}"}, 500
+
+
 # Main function to run the program.
 async def main():
     """
@@ -152,6 +169,10 @@ async def main():
         success, message = docker_manager.check_and_start_docker_container()
         logger.info(f"Success: {success}, Message: {message}")
 
+        # Initialize app as a global variable
+        app = Flask(__name__)
+        server_manager = ServerManager(app, camera_manager)
+
         # Create an event to signal when threads have been started
         start_event = multiprocessing.Event()
 
@@ -175,15 +196,37 @@ async def main():
         logger.info(create_camera_result)
 
         # Activates all camera processes managed by the CameraManager.
-        activate_camera_result = activate_all_cameras()
-        if activate_camera_result == 200:
-            logger.info("All cameras have been activated successfully!")
+        activate_camera_result_tuple = activate_all_cameras()
+
+        # Access the dictionary part of the tuple
+        activate_camera_result = activate_camera_result_tuple[0]
+
+        # Check the status in the result
+        if activate_camera_result["status"] == "success":
+            logger.info("Camera has been activated successfully!")
         else:
-            logger.error("Error cameras activated: %s", activate_camera_result)
+            logger.error("Error activating camera: %s", activate_camera_result["message"])
+
+        # # Pause for one minute (5 seconds)
+        # time.sleep(5)
+
+        # # Closes all camera processes managed by the CameraManager.
+        # closing_camera_result_tuple = closing_all_cameras()
         
+        # # Access the dictionary part of the tuple
+        # closing_camera_result = closing_camera_result_tuple[0]
+
+        # # Check the status in the result
+        # if closing_camera_result["status"] == "success":
+        #     logger.info("All cameras have been closed successfully!")
+        # else:
+        #     logger.error("Error closing cameras: %s", closing_camera_result["message"])
+
          # Infinite loop to keep the script running
         while True:
             logger.info("Main process working...")
+            # logger.info(camera_manager.cameras_processes)
+            logger.info(server_manager.camera_manager.cameras_processes)
             time.sleep(60)
 
 
@@ -193,7 +236,7 @@ async def main():
         threads_manager.stop_threads()
 
         # Change these lines in your main function
-        for process in camera_manager.cameras_processes:
+        for process, _ in camera_manager.cameras_processes:
             if process is not None:
                 if process.is_alive():
                     logger.info(f"closing process: {process}")

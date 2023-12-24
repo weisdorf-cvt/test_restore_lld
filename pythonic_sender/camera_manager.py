@@ -1,8 +1,11 @@
 import logging
 import os
 import multiprocessing
+from multiprocessing import Manager
 import subprocess
 import sys
+import time
+from typing import Any
 from concurrent_log_handler import ConcurrentRotatingFileHandler
 
 class CameraManager:
@@ -13,6 +16,8 @@ class CameraManager:
         log_file (str): Path to the log file for recording events.
         logger (logging.Logger): Logger instance for handling logs.
         cameras_processes (list): List to store camera process instances.
+        manager (multiprocessing.Manager): Manager instance for managing shared resources.
+        shutdown_flag (multiprocessing.Value): Flag to signal camera processes to exit gracefully.
 
     Methods:
         __init__(self, log_file='./Starting_the_cameras_logs.log'):
@@ -48,6 +53,7 @@ class CameraManager:
         # ... do other operations ...
         camera_manager.close_all_cameras_processes()
     """
+
     # Constructor method to initialize the CameraManager instance.
     def __init__(self, log_file='./Starting_the_cameras_logs.log'):
         """
@@ -58,7 +64,11 @@ class CameraManager:
         """
         print(f"Log file path: {log_file}")
         self.setup_logger(log_file)
+        self.manager = Manager()
         self.cameras_processes = []
+        self.shutdown_flag = self.manager.Event()
+        self.message_queue = self.manager.Queue()      
+
 
     # Configures the logger with a file handler for logging events.
     def setup_logger(self, log_file):
@@ -89,8 +99,9 @@ class CameraManager:
             index (int): Index of the camera process.
         """
         try:
-            camera_process = multiprocessing.Process(target=self.check_and_launch_cpp_program, args=(index,))
-            self.cameras_processes.append(camera_process)
+            shutdown_event = self.manager.Event()  # Use shared Event
+            camera_process = multiprocessing.Process(target=self.check_and_launch_cpp_program, args=(index, self.shutdown_flag, shutdown_event))
+            self.cameras_processes.append((camera_process, shutdown_event))
         except Exception as e:
             self.logger.error(f"Error creating process for camera {index}: {e}", exc_info=True)
 
@@ -103,14 +114,19 @@ class CameraManager:
             dict: Status and message indicating success or error.
         """
         try:
-            for process in self.cameras_processes:
+            if not self.cameras_processes:
+                return {"status": "error", "message": "No cameras to activate"}
+
+            for process, shutdown_event in self.cameras_processes:
                 self.logger.info(process)
+                print(process)  # Print to console as well
                 process.start()
-            return {"status": "success", "message": "Activated all cameras"}, 200
+
+            return {"status": "success", "message": "Activated all cameras"}
         except Exception as e:
             self.logger.error(f"Error activating all cameras: {e}")
-            return {"status": "error", "message": f"Error activating all cameras: {e}"}, 500
-        
+            return {"status": "error", "message": f"Error activating all cameras: {e}"}
+
     # Closes all camera processes by terminating and joining each process.
     def close_all_cameras_processes(self):
         """
@@ -120,13 +136,18 @@ class CameraManager:
             dict: Status and message indicating success or error.
         """
         try:
-            for process in self.cameras_processes:
-                if process is not None:
+            if not self.cameras_processes:
+                return {"status": "error", "message": "No cameras to close"}, 400
+
+            self.shutdown_flag.set()  # Set the shutdown flag
+
+            for process, _ in self.cameras_processes:  # Ignore the shutdown event
+                self.logger.info(process)
+                if process.is_alive():
                     process.terminate()
-                    process.join()
-                else:
-                    self.logger.warning("Attempted to close a NoneType process.")
-            return {"status": "success", "message": "Closed all cameras"}, 200
+                    process.join(timeout=5)  # Wait for the process to finish, adjust the timeout value as needed
+
+            return {"status": "success", "message": "Closed all cameras", "data": self.cameras_processes}, 200
         except Exception as e:
             self.logger.error(f"Error closing all cameras: {e}")
             return {"status": "error", "message": f"Error closing all cameras: {e}"}, 500
@@ -177,7 +198,7 @@ class CameraManager:
             return {"status": "error", "message": f"Error closing camera at index {index}: {e}"}, 500
 
     # Checks if the C++ program for a specific camera is running, and launches it if not.
-    def check_and_launch_cpp_program(self, index):
+    def check_and_launch_cpp_program(self, index, shutdown_flag, shutdown_event):
         """
         Checks if the C++ program for a specific camera is running, and launches it if not.
 
@@ -201,12 +222,28 @@ class CameraManager:
                 main_path = os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), main_path)
                 build_path = os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), build_path)
 
-            if not subprocess.run(['pgrep', '-f', f'{main_path} decklink {index}'], capture_output=True).stdout.strip():
+            self.logger.info(f"\n\n\n {shutdown_event.is_set()} \n\n\n")
+
+            while not shutdown_event.is_set():
                 # If not running, launch the C++ program
-                subprocess.run([build_path, 'decklink', str(index)])
-                return True, f"C++ program at index {index} launched successfully."
-            else:
-                return False, f"C++ program at index {index} is already running."
+                if not subprocess.run(['pgrep', '-f', f'{main_path} decklink {index}'], capture_output=True).stdout.strip():
+                    subprocess.run([build_path, 'decklink', str(index)])
+                    print(f"C++ program at index {index} launched successfully.")
+                else:
+                    print(f"C++ program at index {index} is already running.")
+
+                # Sleep for a while before checking again
+                time.sleep(1)
+
         except subprocess.CalledProcessError as e:
             self.logger.error(f"Error checking and launching C++ program at index {index}: {e}")
             return False, f"Error checking and launching C++ program at index {index}: {e}"
+        except multiprocessing.ProcessError:
+            # Handle the exception raised when process.terminate() is called
+            pass
+        except multiprocessing.BrokenPipeError:
+            # Handle BrokenPipeError when the pipe to the subprocess is closed
+            pass
+        except multiprocessing.Terminated:
+            # Handle the Terminate exception and exit the loop
+            pass

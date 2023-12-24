@@ -114,7 +114,7 @@ class ServerManager:
         except Exception as e:
             return jsonify({'error': f"An error occurred: {str(e)}"}), 500
     
-     # Retrieves GPU temperature from the '/sys/devices/virtual/thermal/thermal_zone1/temp' file.
+    # Retrieves GPU temperature from the '/sys/devices/virtual/thermal/thermal_zone1/temp' file.
     def get_gpu_temperature(self):
         """
         Retrieves GPU temperature from the '/sys/devices/virtual/thermal/thermal_zone0/temp' file.
@@ -165,8 +165,9 @@ class ServerManager:
         Returns:
             JSON: A JSON response containing the status and message.
         """
-        self.logger.info(self.camera_manager.cameras_processes)
-        return self.camera_manager.activate_all_cameras_processes()
+        result = self.camera_manager.activate_all_cameras_processes()
+        result['cameras_processes'] = list(result['cameras_processes'])  # Convert managed list to a regular list
+        return jsonify(result)
 
     # Closes all camera processes.
     def close_all_cameras_endpoint(self):
@@ -182,11 +183,24 @@ class ServerManager:
         try:
             # Assuming cameras_manager is an instance of your CameraManager class
             result = self.camera_manager.close_all_cameras_processes()
+
+            # Convert managed list to a regular list for JSON serialization
+            result['data']['cameras_processes'] = [list(process) for process in result['data']['cameras_processes']]
+            
+            self.app.logger.info(f"result: {result}")
             return result
         except Exception as e:
             # Log any exceptions that occur during the process termination
             self.app.logger.error(f"Error in close_cameras endpoint: {e}")
+            
+            # More detailed logging for debugging
+            if 'data' in result and 'cameras_processes' in result['data']:
+                self.app.logger.error(f"Cameras processes: {result['data']['cameras_processes']}")
+            else:
+                self.app.logger.error(f"No cameras_processes data in the result")
+
             return {"status": "error", "message": f"Error in close_cameras endpoint: {e}"}, 500
+
 
     # Activates a camera process by index.
     def activate_camera_by_index_endpoint(self, index):

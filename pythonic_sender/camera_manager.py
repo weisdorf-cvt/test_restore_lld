@@ -227,7 +227,7 @@ class CameraManager:
             while not shutdown_event.is_set():
                 # If not running, launch the C++ program
                 if not subprocess.run(['pgrep', '-f', f'{main_path} decklink {index}'], capture_output=True).stdout.strip():
-                    subprocess.run([build_path, 'decklink', str(index)])
+                    subprocess.run([main_path, 'decklink', str(index)])
                     print(f"C++ program at index {index} launched successfully.")
                 else:
                     print(f"C++ program at index {index} is already running.")

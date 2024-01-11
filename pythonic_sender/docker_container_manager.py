@@ -1,5 +1,5 @@
 import logging
-import subprocess
+import docker
 
 class DockerContainerManager:
     """
@@ -26,12 +26,13 @@ class DockerContainerManager:
         logging.basicConfig(level=logging.INFO)
         self.logger = logging.getLogger(__name__)
 
+        # Initialize Docker client
+        self.docker_client = docker.from_env()
+
     # Check if the Docker container is running, and start it if not.
     def check_and_start_docker_container(self):
         """
         Check if the Docker container is running, and start it if not.
-
-        Records the result of the operation and sends a POST request to a cloud address.
 
         Returns:
             Tuple[bool, str]: A tuple containing success flag (bool) and a message (str).
@@ -42,19 +43,24 @@ class DockerContainerManager:
                 # If not running, check if it exists
                 if self._does_docker_container_exist():
                     # If it exists, start the Docker container
-                    subprocess.run(['docker', 'start', 'dodrio-rabbit'])
+                    self.docker_client.containers.get('lld-rabbit').start()
                     self.logger.info("Docker container started successfully.")
                     return True, "Docker container started successfully."
                 else:
                     # If it does not exist, run the Docker container
-                    subprocess.run(['sudo', 'docker', 'run', '-d', '--name', 'dodrio-rabbit', '--ip', '0.0.0.0',
-                                    '-p', '15672:15672', '-p', '5672:5672', '6428099e8157'])
+                    self.docker_client.containers.run(
+                        'rabbitmq:3-management',
+                        name='lld-rabbit',
+                        detach=True,
+                        ports={'15672/tcp': 15672, '5672/tcp': 5672},
+                        
+                    )
                     self.logger.info("Docker container created and started successfully.")
                     return True, "Docker container created and started successfully."
             else:
                 self.logger.info("Docker container is already running.")
                 return True, "Docker container is already running."
-        except subprocess.CalledProcessError as e:
+        except docker.errors.APIError as e:
             self.logger.error(f"Error checking and starting Docker container: {e}")
             # Handle the error as needed
             return False, f"Error checking and starting Docker container: {e}"
@@ -67,8 +73,8 @@ class DockerContainerManager:
         Returns:
             bool: True if the Docker container is running, False otherwise.
         """
-        return bool(subprocess.run(['docker', 'container', 'ls', '--format', '{{.Names}}'],
-                                   capture_output=True, text=True).stdout.strip())
+        containers = self.docker_client.containers.list(filters={'name': 'lld-rabbit'})
+        return bool(containers)
     
     # Check if the Docker container exists.
     def _does_docker_container_exist(self):
@@ -78,7 +84,9 @@ class DockerContainerManager:
         Returns:
             bool: True if the Docker container exists, False otherwise.
         """
-        return bool(subprocess.run(['docker', 'container', 'ls', '-a', '--format', '{{.Names}}'],
-                                   capture_output=True, text=True).stdout.strip())
-
+        try:
+            _ = self.docker_client.containers.get('lld-rabbit')
+            return True
+        except docker.errors.NotFound:
+            return False
 

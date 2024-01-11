@@ -55,7 +55,7 @@ class CameraManager:
     """
 
     # Constructor method to initialize the CameraManager instance.
-    def __init__(self, log_file='./Starting_the_cameras_logs.log'):
+    def __init__(self, log_file='./logs/Starting_the_cameras_logs.log'):
         """
         Constructor method to initialize the CameraManager instance.
 

@@ -19,8 +19,14 @@ config.conf
 # Ignore a directory named "secrets"
 secrets/
 
+# Ignore a directory named "__pycache__"
+__pycache__/
+
 # Ignore a directory named "dist"
 dist/
 
 # Ignore a directory named "build"
 build/
+
+# Ignore a directory named "logs"
+logs/

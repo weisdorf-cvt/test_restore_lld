@@ -114,10 +114,10 @@ async def main():
 
         if success:
             success, message = docker_manager.is_rabbitmq_server_up()
-            logger.info(f"Success: {success}, Message: {message}")
+            logger.info(f"Success: {success}, Message: {message}\n")
 
         else:
-            logger.error("failed to create RabbitMQ container")   
+            logger.error("failed to create RabbitMQ container\n")   
 
         # Creates camera processes using the CameraManager.
         create_camera_result = create_camera_processes()

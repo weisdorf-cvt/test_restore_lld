@@ -62,7 +62,7 @@ class CameraManager:
         Parameters:
             log_file (str): Path to the log file for recording events.
         """
-        print(f"Log file path: {log_file}")
+        print(f"Log file path: {log_file}\n")
         self.setup_logger(log_file)
         self.manager = Manager()
         self.cameras_processes = []
@@ -221,8 +221,6 @@ class CameraManager:
                 # If running as a script, adjust the paths based on the script location
                 main_path = os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), main_path)
                 build_path = os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), build_path)
-
-            self.logger.info(f"\n\n\n {shutdown_event.is_set()} \n\n\n")
 
             while not shutdown_event.is_set():
                 # If not running, launch the C++ program

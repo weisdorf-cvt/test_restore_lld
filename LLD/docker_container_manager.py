@@ -1,6 +1,7 @@
 import logging
 import docker
-
+import pika 
+import time
 class DockerContainerManager:
     """
     Manages the Docker container for Dodrio-Rabbit.
@@ -25,7 +26,9 @@ class DockerContainerManager:
         # Configure logging
         logging.basicConfig(level=logging.INFO)
         self.logger = logging.getLogger(__name__)
-
+        # Configure the pika logger to suppress log messages
+        pika_logger = logging.getLogger('pika')
+        pika_logger.setLevel(logging.CRITICAL)  # 
         # Initialize Docker client
         self.docker_client = docker.from_env()
 
@@ -89,4 +92,21 @@ class DockerContainerManager:
             return True
         except docker.errors.NotFound:
             return False
+        
+    def is_rabbitmq_server_up(self):
+        self.logger.info("Testing conneciton with local rabbitmq server")
+        while True:
+            try:
+                # Set the RabbitMQ server connection parameters
+                connection_params = pika.ConnectionParameters(
+                    host='localhost',  # Replace with your RabbitMQ server's hostname or IP
+                    port=5672,         # Replace with your RabbitMQ server's port
+                )
 
+                # Try to establish a connection to RabbitMQ
+                connection = pika.BlockingConnection(connection_params)
+                connection.close()
+                return True, "Connection to RabbitMQ succeed"
+            except Exception as e:
+                print(f"Connection to RabbitMQ failed")
+                time.sleep(2)  # Wait for 2 seconds before the next attempt

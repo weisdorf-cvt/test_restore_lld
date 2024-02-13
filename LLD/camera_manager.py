@@ -210,8 +210,8 @@ class CameraManager:
         """
         try:
             # Check if the C++ program is running
-            main_path = "main"
-            build_path = "build/main"
+            main_path = "main_v0.1.0"
+            build_path = "build/main_v0.1.0"
 
             if getattr(sys, 'frozen', False):
                 # If running in a PyInstaller bundle, adjust the paths

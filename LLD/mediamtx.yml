@@ -553,7 +553,10 @@ paths:
   # example:
   # my_camera:
   #   source: rtsp://my_camera
-
+  # "0":
+  #   source: udp://localhost:12340
+  # "1":
+  #   source: udp://localhost:12341
   # Settings under path "all_others" are applied to all paths that
   # do not match another entry.
   all_others:

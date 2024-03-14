@@ -282,7 +282,7 @@ class CameraManager:
                     print(f"C++ program at index {index} is already running.")
 
                 # Sleep for a while before checking again
-                time.sleep(1)
+                time.sleep(30)
 
         except subprocess.CalledProcessError as e:
             self.logger.error(f"Error checking and launching C++ program at index {index}: {e}")

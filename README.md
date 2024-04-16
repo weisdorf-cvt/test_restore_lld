@@ -84,6 +84,51 @@ pyinstaller --add-binary "./main:." --add-data "./build:./build" --exclude-modul
 
 This will create a folder called dist. Inside it is a folder named app in which you can find the executable file.
 
+## AutoRun guide
+
+1. **Log into the System**: Log in to your Linux system as the user `lldp-<jetson-number>`.
+- EDIT `<jetson-number>` to be current number of jetson in the configurations for lld-prod.
+1. **Create systemd User Directory**: Check if the `~/.config/systemd/user` directory exists for the user `lldp-<jetson-number>`. If it doesn't, create it with the following command:
+
+```bash
+mkdir -p ~/.config/systemd/user
+```
+
+3. **Create User Service Unit File**: Now, create a user service unit file named `lld-prod.service` within the `~/.config/systemd/user` directory using a text editor like `nano`:
+
+```bash
+nano ~/.config/systemd/user/lld-prod.service
+```
+
+4. **Define the Service Unit**: Inside the `lld-prod.service` file, define the user service unit as follows:
+
+```ini
+[Unit]
+Description=lld-<jetson>-prod auto start the software
+
+[Service]
+ExecStart=/lld_sw_<version>/lld/start.bash
+Restart=always
+WorkingDirectory=/lld_sw_<version>/lld/
+
+[Install]
+WantedBy=default.target
+```
+EDIT `<version>` that will fit to the current version of lld-prod.
+
+1. **Save and Exit**: Save the changes in the text editor and exit.
+
+2. **Enable and Start the User Service**: To enable the user service to start at boot and start it immediately, run the following commands:
+
+```bash
+systemctl --user enable lld-prod.service
+systemctl --user start lld-prod.service
+```
+
+7. **Reboot the System**: You can now reboot the system, and after the user lldp1 logs in (or if you have auto-login enabled), the "lld-prod" service should automatically start as a user service.
+
+These steps should help you create and set up the user service unit in systemd for the user lldp`<jetson number>`. Adjust the service unit file and paths as necessary to match your specific configuration.
+
 ## Contributing
 
 Feel free to contribute to this project. Fork the repository, make your changes, and submit a pull request.

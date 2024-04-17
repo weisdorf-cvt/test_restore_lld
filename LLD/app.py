@@ -1,4 +1,5 @@
 import asyncio
+import multiprocessing
 import time
 import logging
 import os
@@ -7,6 +8,7 @@ from concurrent_log_handler import ConcurrentRotatingFileHandler
 # Import the functions from the files
 from camera_manager import CameraManager
 from docker_container_manager import DockerContainerManager
+from crsdk_manager import CrsdkManager
 
 # Configure logging
 log_file = './logs/server_logs.log'
@@ -94,6 +96,15 @@ def closing_all_cameras():
         logger.error(f"Error activating all cameras: {e}")
         return {"status": "error", "message": f"Error closing all cameras: {e}"}, 500
 
+def check_and_launch_CrSDK_HTTPS_Server_thread(crsdk_manager, shutdown_event):
+    """
+    Function to check and launch CrSDK_HTTPS_Server in a separate thread.
+
+    Args:
+        crsdk_manager (CrsdkManager): Instance of the CrsdkManager class.
+        shutdown_event (multiprocessing.Event): Event object to signal termination.
+    """
+    crsdk_manager.check_and_launch_CrSDK_HTTPS_Server(shutdown_event)
 
 # Main function to run the program.
 async def main():
@@ -122,6 +133,14 @@ async def main():
         # Creates camera processes using the CameraManager.
         create_camera_result = create_camera_processes()
         logger.info(create_camera_result)
+
+        shutdown_event = multiprocessing.Event()  # Create the event object
+
+        crsdk_manager = CrsdkManager()
+
+        # Launch the CrSDK_HTTPS_Server function in a separate thread
+        check_and_launch_thread = multiprocessing.Process(target=check_and_launch_CrSDK_HTTPS_Server_thread, args=(crsdk_manager, shutdown_event))
+        check_and_launch_thread.start()
 
         # Activates all camera processes managed by the CameraManager.
         activate_camera_result_tuple = activate_all_cameras()

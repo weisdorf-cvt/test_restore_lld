@@ -156,7 +156,7 @@ async def main():
 
          # Infinite loop to keep the script running
         while True:
-            logger.info("Main process working...")
+            # logger.info("Main process working...")
             time.sleep(60)
 
 

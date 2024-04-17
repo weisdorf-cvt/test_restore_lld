@@ -273,13 +273,20 @@ class CameraManager:
                 build_path = os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), build_path)
 
             while not shutdown_event.is_set():
+
+                # Check if file exists
+                if not os.path.exists(main_path):
+                    print(f"C++  program not found at: {main_path}")
+                    # Optionally, handle the case where the file is missing (e.g., exit)
+                    return False, "C++ program not found."
+
                 # Check if running, launch if not
                 if not subprocess.run(['pgrep', '-f', f'{main_path} decklink {index}'], capture_output=True).stdout.strip():
                     # Launch the program in a non-blocking way using Popen
                     process = subprocess.Popen([main_path, 'decklink', str(index)])
                     print(f"C++ program at index {index} launched successfully.")
-                else:
-                    print(f"C++ program at index {index} is already running.")
+                # else:
+                #     print(f"C++ program at index {index} is already running.")
 
                 # Sleep for a while before checking again
                 time.sleep(30)

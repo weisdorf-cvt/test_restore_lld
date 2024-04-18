@@ -74,12 +74,6 @@ class CrsdkManager:
 
         except subprocess.CalledProcessError as e:
             return False, f"Error checking and launching CrSDK_HTTPS_Server program."
-        except multiprocessing.ProcessError:
-            # Handle the exception raised when process.terminate() is called
-            pass
-        except multiprocessing.BrokenPipeError:
-            # Handle BrokenPipeError when the pipe to the subprocess is closed
-            pass
-        except multiprocessing.Terminated:
-            # Handle the Terminate exception and exit the loop
-            pass
+        except Exception as e:  # General exception catch
+            print(f"Caught an unexpected error: {str(e)}")
+            # Handle other general exceptions that may occur

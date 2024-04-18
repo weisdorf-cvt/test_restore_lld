@@ -96,6 +96,7 @@ def closing_all_cameras():
         logger.error(f"Error activating all cameras: {e}")
         return {"status": "error", "message": f"Error closing all cameras: {e}"}, 500
 
+
 def check_and_launch_CrSDK_HTTPS_Server_thread(crsdk_manager, shutdown_event):
     """
     Function to check and launch CrSDK_HTTPS_Server in a separate thread.
@@ -105,6 +106,7 @@ def check_and_launch_CrSDK_HTTPS_Server_thread(crsdk_manager, shutdown_event):
         shutdown_event (multiprocessing.Event): Event object to signal termination.
     """
     crsdk_manager.check_and_launch_CrSDK_HTTPS_Server(shutdown_event)
+
 
 # Main function to run the program.
 async def main():
@@ -154,7 +156,7 @@ async def main():
         else:
             logger.error("Error activating camera: %s", activate_camera_result["message"])
 
-         # Infinite loop to keep the script running
+        # Infinite loop to keep the script running
         while True:
             # logger.info("Main process working...")
             time.sleep(60)

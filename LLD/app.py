@@ -2,33 +2,13 @@ import asyncio
 import multiprocessing
 import signal
 import time
-import logging
-import os
-from concurrent_log_handler import ConcurrentRotatingFileHandler
 
 # Import the functions from the files
 from camera_manager import CameraManager
 from docker_container_manager import DockerContainerManager
 from crsdk_manager import CrsdkManager
 
-# Configure logging
-log_file = './logs/server_logs.log'
-print(f"Log file path: {log_file}")  # Add this line for debugging
-
 shutdown_event = multiprocessing.Event()  # Create the event object
-
-# Check if the log file exists, and if so, delete its contents
-if os.path.exists(log_file):
-    with open(log_file, 'w'):
-        pass  # This will truncate the file, effectively deleting its contents
-
-file_handler = ConcurrentRotatingFileHandler(log_file, 'a', maxBytes=5*1024*1024, backupCount=2)
-formatter = logging.Formatter('%(asctime)s - %(levelname)s - %(message)s')
-file_handler.setFormatter(formatter)
-
-logger = logging.getLogger(__name__)
-logger.addHandler(file_handler)
-logger.setLevel(logging.INFO)  # Set the desired logging level
 
 # Instantiate the CameraManager class
 camera_manager = CameraManager()
@@ -53,7 +33,7 @@ def create_camera_processes( num_processes=2):
         return {"status": "success", "message": f"Created {num_processes} camera processes"}, 200
     except Exception as e:
         # Handle any other exceptions that might occur
-        logger.error(f"Error creating camera processes: {e}")
+        print(f"Error creating camera processes: {e}")
         return {"status": "error", "message": f"Error creating camera processes: {e}"}, 500
 
 
@@ -69,12 +49,12 @@ def activate_all_cameras():
     try:
         # Activate all camera processes
         activation_result = camera_manager.activate_all_cameras_processes()
-        logger.info(activation_result)
-        logger.info(camera_manager.cameras_processes)
+        print(activation_result)
+        print(camera_manager.cameras_processes)
         return {"status": "success", "message": "Activated all cameras"}, 200
     except Exception as e:
         # Handle any other exceptions that might occur
-        logger.error(f"Error activating all cameras: {e}")
+        print(f"Error activating all cameras: {e}")
         return {"status": "error", "message": f"Error activating all cameras: {e}"}, 500
 
 
@@ -90,12 +70,12 @@ def closing_all_cameras():
     try:
         # closing all camera processes
         activation_result = camera_manager.close_all_cameras_processes()
-        logger.info(activation_result)
-        logger.info(camera_manager.cameras_processes)
+        print(activation_result)
+        print(camera_manager.cameras_processes)
         return {"status": "success", "message": "closing all cameras"}, 200
     except Exception as e:
         # Handle any other exceptions that might occur
-        logger.error(f"Error activating all cameras: {e}")
+        print(f"Error activating all cameras: {e}")
         return {"status": "error", "message": f"Error closing all cameras: {e}"}, 500
 
 
@@ -138,14 +118,14 @@ async def main():
 
         if success:
             success, message = docker_manager.is_rabbitmq_server_up()
-            logger.info(f"Success: {success}, Message: {message}\n")
+            print(f"Success: {success}, Message: {message}\n")
 
         else:
-            logger.error("failed to create RabbitMQ container\n")   
+            print("failed to create RabbitMQ container\n")   
 
         # Creates camera processes using the CameraManager.
         create_camera_result = create_camera_processes()
-        logger.info(create_camera_result)
+        print(create_camera_result)
 
         crsdk_manager = CrsdkManager()
 
@@ -161,9 +141,9 @@ async def main():
 
         # Check the status in the result
         if activate_camera_result["status"] == "success":
-            logger.info("Camera has been activated successfully!")
+            print("Camera has been activated successfully!")
         else:
-            logger.error("Error activating camera: %s", activate_camera_result["message"])
+            print("Error activating camera: %s", activate_camera_result["message"])
 
         # Infinite loop to keep the script running
         while not shutdown_event.is_set():
@@ -172,14 +152,14 @@ async def main():
 
 
     except KeyboardInterrupt:
-        logger.info("Script interrupted. Performing cleanup...")
+        print("Script interrupted. Performing cleanup...")
         shutdown_event.set()  # Signal all processes to shut down
 
         # Change these lines in your main function
         for process, _ in camera_manager.cameras_processes:
             if process is not None and process.is_alive():
                     
-                logger.info(f"closing process: {process}")
+                print(f"closing process: {process}")
 
                 # Terminate processes
                 process.terminate()
@@ -188,7 +168,7 @@ async def main():
                 process.join()
 
     finally:
-        logger.info("Script exiting.")
+        print("Script exiting.")
         # Perform any final cleanup here, like closing files or database connections
 
 

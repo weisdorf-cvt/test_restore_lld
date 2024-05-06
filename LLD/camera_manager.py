@@ -5,7 +5,6 @@ from multiprocessing import Manager
 import subprocess
 import sys
 import time
-from typing import Any
 from concurrent_log_handler import ConcurrentRotatingFileHandler
 
 class CameraManager:
@@ -196,56 +195,6 @@ class CameraManager:
         except Exception as e:
             self.logger.error(f"Error closing camera at index {index}: {e}")
             return {"status": "error", "message": f"Error closing camera at index {index}: {e}"}, 500
-
-    # # Checks if the C++ program for a specific camera is running, and launches it if not.
-    # def check_and_launch_cpp_program(self, index, shutdown_flag, shutdown_event):
-    #     """
-    #     Checks if the C++ program for a specific camera is running, and launches it if not.
-
-    #     Parameters:
-    #         index (int): Index of the camera process.
-
-    #     Returns:
-    #         tuple: (bool, str) indicating success (True/False) and a message.
-    #     """
-    #     try:
-    #         # Check if the C++ program is running
-    #         main_path = "main_v0.2.0_debug_network"
-    #         build_path = "build/main_v0.2.0_debug_network"
-
-    #         if getattr(sys, 'frozen', False):
-    #             # If running in a PyInstaller bundle, adjust the paths
-    #             main_path = os.path.join(sys._MEIPASS, main_path)
-    #             build_path = os.path.join(sys._MEIPASS, build_path)
-    #         else:
-    #             # If running as a script, adjust the paths based on the script location
-    #             main_path = os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), main_path)
-    #             build_path = os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), build_path)
-
-    #         while not shutdown_event.is_set():
-    #             # If not running, launch the C++ program
-    #             if not subprocess.run(['pgrep', '-f', f'{main_path} decklink {index}'], capture_output=True).stdout.strip():
-    #                 subprocess.run([main_path, 'decklink', str(index)])
-    #                 print(f"C++ program at index {index} launched successfully.")
-    #             else:
-    #                 print(f"C++ program at index {index} is already running.")
-
-    #             # Sleep for a while before checking again
-    #             time.sleep(1)
-
-    #     except subprocess.CalledProcessError as e:
-    #         self.logger.error(f"Error checking and launching C++ program at index {index}: {e}")
-    #         return False, f"Error checking and launching C++ program at index {index}: {e}"
-    #     except multiprocessing.ProcessError:
-    #         # Handle the exception raised when process.terminate() is called
-    #         pass
-    #     except multiprocessing.BrokenPipeError:
-    #         # Handle BrokenPipeError when the pipe to the subprocess is closed
-    #         pass
-    #     except multiprocessing.Terminated:
-    #         # Handle the Terminate exception and exit the loop
-    #         pass
-
 
     # Checks if the C++ program for a specific camera is running, and launches it if not.
     def check_and_launch_cpp_program(self, index, shutdown_flag, shutdown_event):

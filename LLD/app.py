@@ -1,5 +1,6 @@
 import asyncio
 import multiprocessing
+import signal
 import time
 import logging
 import os
@@ -14,6 +15,7 @@ from crsdk_manager import CrsdkManager
 log_file = './logs/server_logs.log'
 print(f"Log file path: {log_file}")  # Add this line for debugging
 
+shutdown_event = multiprocessing.Event()  # Create the event object
 
 # Check if the log file exists, and if so, delete its contents
 if os.path.exists(log_file):
@@ -108,6 +110,15 @@ def check_and_launch_CrSDK_HTTPS_Server_thread(crsdk_manager, shutdown_event):
     crsdk_manager.check_and_launch_CrSDK_HTTPS_Server(shutdown_event)
 
 
+def signal_handler(sig, frame):
+    print('Signal received: ', sig)
+    shutdown_event.set()  # Assuming shutdown_event is accessible here
+    print('Graceful shutdown initiated.')
+
+signal.signal(signal.SIGINT, signal_handler)
+
+
+
 # Main function to run the program.
 async def main():
     """
@@ -136,8 +147,6 @@ async def main():
         create_camera_result = create_camera_processes()
         logger.info(create_camera_result)
 
-        shutdown_event = multiprocessing.Event()  # Create the event object
-
         crsdk_manager = CrsdkManager()
 
         # Launch the CrSDK_HTTPS_Server function in a separate thread
@@ -157,28 +166,30 @@ async def main():
             logger.error("Error activating camera: %s", activate_camera_result["message"])
 
         # Infinite loop to keep the script running
-        while True:
+        while not shutdown_event.is_set():
             # logger.info("Main process working...")
             time.sleep(60)
 
 
     except KeyboardInterrupt:
         logger.info("Script interrupted. Performing cleanup...")
+        shutdown_event.set()  # Signal all processes to shut down
 
         # Change these lines in your main function
         for process, _ in camera_manager.cameras_processes:
-            if process is not None:
-                if process.is_alive():
-                    logger.info(f"closing process: {process}")
+            if process is not None and process.is_alive():
+                    
+                logger.info(f"closing process: {process}")
 
-                    # Terminate processes
-                    process.terminate()
+                # Terminate processes
+                process.terminate()
 
-                    # Join processes
-                    process.join()
+                # Join processes
+                process.join()
 
     finally:
         logger.info("Script exiting.")
+        # Perform any final cleanup here, like closing files or database connections
 
 
 # Use the if __name__ == "__main__" block to run the script

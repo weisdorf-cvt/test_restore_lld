@@ -175,17 +175,15 @@ class CameraManager:
         """
         try:
             # Check if the C++ program is running
-            main_path = "main_v0.2.0_debug_network"
-            build_path = "build/main_v0.2.0_debug_network"
+            # main_path = "main_v0.2.0_debug_network" # for debug mode
+            main_path = "main_v0.2.0_release_network" #for release mode
 
             if getattr(sys, 'frozen', False):
                 # If running in a PyInstaller bundle, adjust the paths
                 main_path = os.path.join(sys._MEIPASS, main_path)
-                build_path = os.path.join(sys._MEIPASS, build_path)
             else:
                 # If running as a script, adjust the paths based on the script location
                 main_path = os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), main_path)
-                build_path = os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), build_path)
 
             while not shutdown_event.is_set():
 

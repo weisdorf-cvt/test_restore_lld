@@ -12,10 +12,25 @@ Dodrio-local-server is a local server implemented in Python using Flask. It is d
 ## Requirements
 
 Make sure you have the following installed:
+
 - Python 3.x
-- [pip](https://pip.pypa.io/en/stable/installation/)
-- RabbitMQ server
-- AWS credentials configured on your system ([AWS CLI Configuration](https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-files.html))
+- pip: [https://pip.pypa.io/en/stable/installation/](https://pip.pypa.io/en/stable/installation/)
+
+**Installing RabbitMQ Server**
+
+If you don't have RabbitMQ server installed, you can follow these steps:
+
+1. **Download the RabbitMQ Docker Image:**
+
+```bash
+docker pull rabbitmq:3-management
+```
+
+2. **Run the RabbitMQ Docker Container:**
+
+```bash
+docker run rabbitmq:3-management
+```
 
 ## Getting Started
 
@@ -31,26 +46,6 @@ Make sure you have the following installed:
     ```bash
     pip install -r requirements.txt
     ```
-
-## Configuration
-
-Update the configuration in `config.py` file as needed. This may include RabbitMQ connection details, AWS credentials, and any other project-specific settings.
-
-```python
-# config.py
-
-RABBITMQ_HOST = "your_rabbitmq_host"
-RABBITMQ_PORT = 5672
-RABBITMQ_USERNAME = "your_rabbitmq_username"
-RABBITMQ_PASSWORD = "your_rabbitmq_password"
-
-AWS_ACCESS_KEY_ID = "your_aws_access_key_id"
-AWS_SECRET_ACCESS_KEY = "your_aws_secret_access_key"
-AWS_REGION = "your_aws_region"
-CLOUD_ENDPOINT = "http://your-cloud-endpoint"
-
-DEVICE_ID = "your_device_id"
-```
 
 ## Usage
 

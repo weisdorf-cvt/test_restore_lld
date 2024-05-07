@@ -8,19 +8,18 @@ from camera_manager import CameraManager
 from docker_container_manager import DockerContainerManager
 from crsdk_manager import CrsdkManager
 
-shutdown_event = multiprocessing.Event()  # Create the event object
+shutdown_event = multiprocessing.Event()  # Event object for graceful shutdown
 
 # Instantiate the CameraManager class
 camera_manager = CameraManager()
 
 
-# Creates camera processes using the CameraManager.
-def create_camera_processes( num_processes=2):
+def create_camera_processes(num_processes=2):
     """
     Creates camera processes using the CameraManager.
 
     Parameters:
-        - num_processes (int): The number of camera processes to create. Default is 3.
+        num_processes (int): The number of camera processes to create. Default is 2.
 
     Returns:
         dict: Status and message.
@@ -33,11 +32,9 @@ def create_camera_processes( num_processes=2):
         return {"status": "success", "message": f"Created {num_processes} camera processes"}, 200
     except Exception as e:
         # Handle any other exceptions that might occur
-        print(f"Error creating camera processes: {e}")
         return {"status": "error", "message": f"Error creating camera processes: {e}"}, 500
 
 
-# Activates all camera processes managed by the CameraManager.
 def activate_all_cameras():
     """
     Activates all camera processes managed by the CameraManager.
@@ -49,19 +46,15 @@ def activate_all_cameras():
     try:
         # Activate all camera processes
         activation_result = camera_manager.activate_all_cameras_processes()
-        print(activation_result)
-        print(camera_manager.cameras_processes)
         return {"status": "success", "message": "Activated all cameras"}, 200
     except Exception as e:
         # Handle any other exceptions that might occur
-        print(f"Error activating all cameras: {e}")
         return {"status": "error", "message": f"Error activating all cameras: {e}"}, 500
 
 
-# Activates all camera processes managed by the CameraManager.
 def closing_all_cameras():
     """
-    closing all camera processes managed by the CameraManager.
+    Closing all camera processes managed by the CameraManager.
 
     Returns:
         dict: Status and message.
@@ -70,12 +63,9 @@ def closing_all_cameras():
     try:
         # closing all camera processes
         activation_result = camera_manager.close_all_cameras_processes()
-        print(activation_result)
-        print(camera_manager.cameras_processes)
-        return {"status": "success", "message": "closing all cameras"}, 200
+        return {"status": "success", "message": "Closing all cameras"}, 200
     except Exception as e:
         # Handle any other exceptions that might occur
-        print(f"Error activating all cameras: {e}")
         return {"status": "error", "message": f"Error closing all cameras: {e}"}, 500
 
 
@@ -91,80 +81,72 @@ def check_and_launch_CrSDK_HTTPS_Server_thread(crsdk_manager, shutdown_event):
 
 
 def signal_handler(sig, frame):
+    """
+    Signal handler function for graceful shutdown.
+    """
     print('Signal received: ', sig)
-    shutdown_event.set()  # Assuming shutdown_event is accessible here
+    shutdown_event.set()  # Signal graceful shutdown
     print('Graceful shutdown initiated.')
 
+
+# Register signal handler for graceful shutdown
 signal.signal(signal.SIGINT, signal_handler)
 
 
-
-# Main function to run the program.
 async def main():
     """
     Main function to run the program.
     """
-
-    # Use the global variables
     global camera_manager
 
     try:
-
         # Initialize DockerContainerManager
         docker_manager = DockerContainerManager()
 
-        # Use check_and_start_docker_container method
+        # Check and start Docker container
         success, message = docker_manager.check_and_start_docker_container()
 
         if success:
             success, message = docker_manager.is_rabbitmq_server_up()
             print(f"Success: {success}, Message: {message}\n")
-
         else:
-            print("failed to create RabbitMQ container\n")   
+            print("Failed to create RabbitMQ container\n")
 
-        # Creates camera processes using the CameraManager.
+        # Create camera processes using the CameraManager
         create_camera_result = create_camera_processes()
         print(create_camera_result)
 
         crsdk_manager = CrsdkManager()
 
-        # Launch the CrSDK_HTTPS_Server function in a separate thread
-        check_and_launch_thread = multiprocessing.Process(target=check_and_launch_CrSDK_HTTPS_Server_thread, args=(crsdk_manager, shutdown_event))
+        # Launch CrSDK_HTTPS_Server function in a separate thread
+        check_and_launch_thread = multiprocessing.Process(target=check_and_launch_CrSDK_HTTPS_Server_thread,
+                                                           args=(crsdk_manager, shutdown_event))
         check_and_launch_thread.start()
 
-        # Activates all camera processes managed by the CameraManager.
+        # Activate all camera processes managed by the CameraManager
         activate_camera_result_tuple = activate_all_cameras()
-
-        # Access the dictionary part of the tuple
         activate_camera_result = activate_camera_result_tuple[0]
 
         # Check the status in the result
         if activate_camera_result["status"] == "success":
             print("Camera has been activated successfully!")
         else:
-            print("Error activating camera: %s", activate_camera_result["message"])
+            print("Error activating camera:", activate_camera_result["message"])
 
         # Infinite loop to keep the script running
         while not shutdown_event.is_set():
             # logger.info("Main process working...")
             time.sleep(60)
 
-
     except KeyboardInterrupt:
         print("Script interrupted. Performing cleanup...")
         shutdown_event.set()  # Signal all processes to shut down
 
-        # Change these lines in your main function
+        # Gracefully terminate camera processes
         for process, _ in camera_manager.cameras_processes:
             if process is not None and process.is_alive():
-                    
-                print(f"closing process: {process}")
-
-                # Terminate processes
+                print(f"Closing process: {process}")
                 process.terminate()
-
-                # Join processes
                 process.join()
 
     finally:

@@ -6,44 +6,53 @@ import time
 
 class CrsdkManager:
     """
-    CrsdkManager class for managing CrSDK_HTTPS_Server processes.
+    Manages the CrSDK_HTTPS_Server processes.
 
     Attributes:
         manager (multiprocessing.Manager): Manager instance for managing shared resources.
-        shutdown_flag (multiprocessing.Value): Flag to signal camera processes to exit gracefully.
+        message_queue (multiprocessing.Queue): Queue for inter-process communication.
 
     Methods:
-       
-        check_and_launch_CrSDK_HTTPS_Server(self):
+        check_and_launch_CrSDK_HTTPS_Server(shutdown_event):
             Checks if the CrSDK_HTTPS_Server program is running, and launches it if not.
 
-    Example usage:
-        crsdk_manager.check_and_launch_CrSDK_HTTPS_Server()
+    Example Usage:
+        crsdk_manager = CrsdkManager()
+        crsdk_manager.check_and_launch_CrSDK_HTTPS_Server(shutdown_event)
     """
 
-    # Constructor method to initialize the CameraManager instance.
     def __init__(self):
         """
-        Constructor method to initialize the CameraManager instance.
+        Initializes the CrsdkManager instance.
         """
         self.manager = Manager()
         self.message_queue = self.manager.Queue()      
 
-    # Checks if the CrSDK_HTTPS_Server program for a specific camera is running, and launches it if not.
     def check_and_launch_CrSDK_HTTPS_Server(self, shutdown_event):
+        """
+        Checks if the CrSDK_HTTPS_Server program is running, and launches it if not.
+
+        Args:
+            shutdown_event (multiprocessing.Event): Event object to signal termination.
+
+        Returns:
+            Tuple[bool, str]: A tuple containing the success flag (bool) and a message (str).
+        """
         try:
             main_path = "CrSDK_HTTPS_Server"
+
+            # Determine the main path based on whether the script is frozen
             if getattr(sys, 'frozen', False):
                 main_path = os.path.join(sys._MEIPASS, main_path)
             else:
                 main_path = os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), main_path)
 
+            # Continuously check and launch the CrSDK_HTTPS_Server program
             while not shutdown_event.is_set():
                 if not os.path.exists(main_path):
-                    print(f"CrSDK_HTTPS_Server program not found at: {main_path}")
-                    return False, "CrSDK_HTTPS_Server program not found."
+                    return False, f"CrSDK_HTTPS_Server program not found at: {main_path}"
 
-                # Using pgrep with exact matching
+                # Check if the program is already running
                 result = subprocess.run(['pgrep', '-fx', main_path], capture_output=True, text=True)
                 if not result.stdout:
                     # Launch the program if not found
@@ -52,7 +61,7 @@ class CrsdkManager:
                 else:
                     print("CrSDK_HTTPS_Server program is already running.")
 
-                # Sleep with periodic shutdown check
+                # Sleep for a specified duration
                 for _ in range(60):
                     if shutdown_event.is_set():
                         break

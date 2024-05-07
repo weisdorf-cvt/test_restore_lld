@@ -2,7 +2,7 @@ import os
 import subprocess
 import sys
 import time
-from multiprocessing import Manager, Process, Event, ProcessError
+from multiprocessing import Process, ProcessError
 from turtle import Terminator
 
 class CameraManager:
@@ -11,12 +11,10 @@ class CameraManager:
 
     Attributes:
         cameras_processes (list): List to store camera process instances.
-        manager (multiprocessing.Manager): Manager instance for managing shared resources.
-        shutdown_flag (multiprocessing.Event): Flag to signal camera processes to exit gracefully.
-        message_queue (multiprocessing.Queue): Queue for inter-process communication.
+        shutdown_event (multiprocessing.Event): Event object for graceful shutdown.
 
     Methods:
-        __init__(self): Constructor method to initialize the CameraManager instance.
+        __init__(self, shutdown_event): Constructor method to initialize the CameraManager instance.
         create_camera_process(self, index): Creates a new camera process.
         activate_all_cameras_processes(self): Activates all camera processes.
         close_all_cameras_processes(self): Closes all camera processes.
@@ -25,22 +23,23 @@ class CameraManager:
         check_and_launch_cpp_program(self, index, shutdown_event): Checks and launches the C++ program.
 
     Example Usage:
-        camera_manager = CameraManager()
+        shutdown_event = multiprocessing.Event()  
+        camera_manager = CameraManager(shutdown_event)
         camera_manager.create_camera_process(0)
-        camera_manager.create_camera_process(1)
         camera_manager.activate_all_cameras_processes()
         # ... do other operations ...
         camera_manager.close_all_cameras_processes()
     """
 
-    def __init__(self):
+    def __init__(self, shutdown_event):
         """
         Initializes the CameraManager instance.
+
+        Parameters:
+            shutdown_event (multiprocessing.Event): Event object for graceful shutdown.
         """
-        self.manager = Manager()
         self.cameras_processes = []
-        self.shutdown_flag = self.manager.Event()
-        self.message_queue = self.manager.Queue()
+        self.shutdown_event = shutdown_event  # Store the shutdown_event
 
     def create_camera_process(self, index):
         """
@@ -50,9 +49,8 @@ class CameraManager:
             index (int): Index of the camera process.
         """
         try:
-            shutdown_event = self.manager.Event()
-            camera_process = Process(target=self.check_and_launch_cpp_program, args=(index, self.shutdown_flag, shutdown_event))
-            self.cameras_processes.append((camera_process, shutdown_event))
+            camera_process = Process(target=self.check_and_launch_cpp_program, args=(index, self.shutdown_event))
+            self.cameras_processes.append((camera_process, self.shutdown_event))
         except Exception as e:
             print(f"Error creating process for camera {index}: {e}", exc_info=True)
 
@@ -67,7 +65,7 @@ class CameraManager:
             if not self.cameras_processes:
                 return {"status": "error", "message": "No cameras to activate"}
 
-            for process, shutdown_event in self.cameras_processes:
+            for process, self.shutdown_event in self.cameras_processes:
                 process.start()
 
             return {"status": "success", "message": "Activated all cameras"}
@@ -86,7 +84,7 @@ class CameraManager:
             if not self.cameras_processes:
                 return {"status": "error", "message": "No cameras to close"}, 400
 
-            self.shutdown_flag.set()
+            self.shutdown_event.set()
 
             for process, _ in self.cameras_processes:
                 if process.is_alive():
@@ -141,13 +139,12 @@ class CameraManager:
             print(f"Error closing camera at index {index}: {e}")
             return {"status": "error", "message": f"Error closing camera at index {index}: {e}"}, 500
 
-    def check_and_launch_cpp_program(self, index, shutdown_flag, shutdown_event):
+    def check_and_launch_cpp_program(self, index, shutdown_event):
         """
         Checks if the C++ program for a specific camera is running, and launches it if not.
 
         Parameters:
             index (int): Index of the camera process.
-            shutdown_flag (multiprocessing.Event): Flag to signal shutdown.
             shutdown_event (multiprocessing.Event): Event object to signal termination.
 
         Returns:
@@ -169,7 +166,11 @@ class CameraManager:
                     process = subprocess.Popen([main_path, 'decklink', str(index)])
                     print(f"C++ program at index {index} launched successfully.")
 
-                time.sleep(30)
+                # Check the shutdown event periodically
+                for _ in range(60):  # Check every 60 seconds
+                    if shutdown_event.is_set():
+                        return  # Exit the loop immediately if shutdown_event is set
+                    time.sleep(1)
 
         except subprocess.CalledProcessError as e:
             print(f"Error checking and launching C++ program at index {index}: {e}")

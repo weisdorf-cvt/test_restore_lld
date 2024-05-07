@@ -11,8 +11,10 @@ from crsdk_manager import CrsdkManager
 shutdown_event = multiprocessing.Event()  # Event object for graceful shutdown
 
 # Instantiate the CameraManager class
-camera_manager = CameraManager()
+camera_manager = CameraManager(shutdown_event)
 
+# Instantiate the CrsdkManager class
+crsdk_manager = CrsdkManager(shutdown_event)
 
 def create_camera_processes(num_processes=2):
     """
@@ -29,10 +31,10 @@ def create_camera_processes(num_processes=2):
         # Create camera processes
         for index in range(num_processes):
             camera_manager.create_camera_process(index)
-        return {"status": "success", "message": f"Created {num_processes} camera processes"}, 200
+        return True, f"Created {num_processes} camera processes"
     except Exception as e:
         # Handle any other exceptions that might occur
-        return {"status": "error", "message": f"Error creating camera processes: {e}"}, 500
+        return False, f"Error creating camera processes: {e}"
 
 
 def activate_all_cameras():
@@ -69,22 +71,20 @@ def closing_all_cameras():
         return {"status": "error", "message": f"Error closing all cameras: {e}"}, 500
 
 
-def check_and_launch_CrSDK_HTTPS_Server_thread(crsdk_manager, shutdown_event):
+def check_and_launch_CrSDK_HTTPS_Server_thread():
     """
     Function to check and launch CrSDK_HTTPS_Server in a separate thread.
 
     Args:
-        crsdk_manager (CrsdkManager): Instance of the CrsdkManager class.
         shutdown_event (multiprocessing.Event): Event object to signal termination.
     """
-    crsdk_manager.check_and_launch_CrSDK_HTTPS_Server(shutdown_event)
+    crsdk_manager.check_and_launch_CrSDK_HTTPS_Server()
 
 
 def signal_handler(sig, frame):
     """
     Signal handler function for graceful shutdown.
     """
-    print('Signal received: ', sig)
     shutdown_event.set()  # Signal graceful shutdown
     print('Graceful shutdown initiated.')
 
@@ -97,7 +97,6 @@ async def main():
     """
     Main function to run the program.
     """
-    global camera_manager
 
     try:
         # Initialize DockerContainerManager
@@ -108,19 +107,20 @@ async def main():
 
         if success:
             success, message = docker_manager.is_rabbitmq_server_up()
-            print(f"Success: {success}, Message: {message}\n")
+            print(f"rabbitmq server startup status: {success}, Message: {message}")
         else:
-            print("Failed to create RabbitMQ container\n")
+            print("Failed to create RabbitMQ container")
 
         # Create camera processes using the CameraManager
-        create_camera_result = create_camera_processes()
-        print(create_camera_result)
+        status, message =  create_camera_processes()
 
-        crsdk_manager = CrsdkManager()
+        if status:
+            print(f"Create camera processes status: {status}, Message: {message}")
+        else:
+            print("Failed to create camera processes")
 
         # Launch CrSDK_HTTPS_Server function in a separate thread
-        check_and_launch_thread = multiprocessing.Process(target=check_and_launch_CrSDK_HTTPS_Server_thread,
-                                                           args=(crsdk_manager, shutdown_event))
+        check_and_launch_thread = multiprocessing.Process(target=check_and_launch_CrSDK_HTTPS_Server_thread)
         check_and_launch_thread.start()
 
         # Activate all camera processes managed by the CameraManager
@@ -134,7 +134,9 @@ async def main():
             print("Error activating camera:", activate_camera_result["message"])
 
         # Infinite loop to keep the script running
-        while not shutdown_event.is_set():
+        while True:
+            if shutdown_event.is_set():
+                break  # Exit the loop immediately if shutdown_event is set
             # logger.info("Main process working...")
             time.sleep(60)
 

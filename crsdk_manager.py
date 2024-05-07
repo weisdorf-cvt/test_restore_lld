@@ -1,5 +1,4 @@
 import os
-from multiprocessing import Manager
 import subprocess
 import sys
 import time
@@ -9,31 +8,30 @@ class CrsdkManager:
     Manages the CrSDK_HTTPS_Server processes.
 
     Attributes:
-        manager (multiprocessing.Manager): Manager instance for managing shared resources.
-        message_queue (multiprocessing.Queue): Queue for inter-process communication.
+        shutdown_event (multiprocessing.Event): Event object for graceful shutdown.
 
     Methods:
-        check_and_launch_CrSDK_HTTPS_Server(shutdown_event):
-            Checks if the CrSDK_HTTPS_Server program is running, and launches it if not.
+        check_and_launch_CrSDK_HTTPS_Server(shutdown_event): Checks if the CrSDK_HTTPS_Server program is running, and launches it if not.
 
     Example Usage:
-        crsdk_manager = CrsdkManager()
-        crsdk_manager.check_and_launch_CrSDK_HTTPS_Server(shutdown_event)
+        shutdown_event = multiprocessing.Event()  
+        crsdk_manager = CrsdkManager(shutdown_event)
+        crsdk_manager.check_and_launch_CrSDK_HTTPS_Server()
     """
 
-    def __init__(self):
+    def __init__(self, shutdown_event):
         """
         Initializes the CrsdkManager instance.
-        """
-        self.manager = Manager()
-        self.message_queue = self.manager.Queue()      
 
-    def check_and_launch_CrSDK_HTTPS_Server(self, shutdown_event):
+        Parameters:
+            shutdown_event (multiprocessing.Event): Event object for graceful shutdown.
+        """
+        self.shutdown_event = shutdown_event  # Store the shutdown_event
+
+       
+    def check_and_launch_CrSDK_HTTPS_Server(self):
         """
         Checks if the CrSDK_HTTPS_Server program is running, and launches it if not.
-
-        Args:
-            shutdown_event (multiprocessing.Event): Event object to signal termination.
 
         Returns:
             Tuple[bool, str]: A tuple containing the success flag (bool) and a message (str).
@@ -48,7 +46,7 @@ class CrsdkManager:
                 main_path = os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), main_path)
 
             # Continuously check and launch the CrSDK_HTTPS_Server program
-            while not shutdown_event.is_set():
+            while not self.shutdown_event.is_set():
                 if not os.path.exists(main_path):
                     return False, f"CrSDK_HTTPS_Server program not found at: {main_path}"
 
@@ -61,10 +59,10 @@ class CrsdkManager:
                 else:
                     print("CrSDK_HTTPS_Server program is already running.")
 
-                # Sleep for a specified duration
-                for _ in range(60):
-                    if shutdown_event.is_set():
-                        break
+                # Check the shutdown event periodically
+                for _ in range(60):  # Check every 60 seconds
+                    if self.shutdown_event.is_set():
+                        return  # Exit the loop immediately if shutdown_event is set
                     time.sleep(1)
 
         except subprocess.CalledProcessError as e:

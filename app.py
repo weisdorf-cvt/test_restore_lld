@@ -137,8 +137,7 @@ async def main():
         while True:
             if shutdown_event.is_set():
                 break  # Exit the loop immediately if shutdown_event is set
-            # logger.info("Main process working...")
-            time.sleep(60)
+            time.sleep(1)
 
     except KeyboardInterrupt:
         print("Script interrupted. Performing cleanup...")

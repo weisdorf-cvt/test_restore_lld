@@ -15,5 +15,3 @@ if ! ps aux | grep -v "grep" | grep "app.py"; then
   gnome-terminal -- bash -c "export DBUS_SESSION_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS; python3 -O /home/nvidia/Projects/Dodrio-local-server/LLD/app.py; exec bash"
   echo "app.py running"
 fi
-
-

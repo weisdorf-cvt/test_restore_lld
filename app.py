@@ -8,6 +8,8 @@ from camera_manager import CameraManager
 from docker_container_manager import DockerContainerManager
 from crsdk_manager import CrsdkManager
 
+num_processes = 2
+
 shutdown_event = multiprocessing.Event()  # Event object for graceful shutdown
 
 # Instantiate the CameraManager class
@@ -16,7 +18,7 @@ camera_manager = CameraManager(shutdown_event)
 # Instantiate the CrsdkManager class
 crsdk_manager = CrsdkManager(shutdown_event)
 
-def create_camera_processes(num_processes=2):
+def create_camera_processes():
     """
     Creates camera processes using the CameraManager.
 

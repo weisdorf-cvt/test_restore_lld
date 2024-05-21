@@ -1,135 +1,104 @@
+import argparse
 import asyncio
 import multiprocessing
+import os
 import signal
 import time
+from typing import Tuple
 
-# Import the functions from the files
+import psutil
+
+# Import the necessary classes from other files
 from camera_manager import CameraManager
 from docker_container_manager import DockerContainerManager
 from crsdk_manager import CrsdkManager
 
-num_processes = 2
+# Global event for graceful shutdown
+shutdown_event = multiprocessing.Event()
 
-shutdown_event = multiprocessing.Event()  # Event object for graceful shutdown
-
-# Instantiate the CameraManager class
+# Instantiate managers
 camera_manager = CameraManager(shutdown_event)
-
-# Instantiate the CrsdkManager class
 crsdk_manager = CrsdkManager(shutdown_event)
-
-def create_camera_processes():
-    """
-    Creates camera processes using the CameraManager.
-
-    Parameters:
-        num_processes (int): The number of camera processes to create. Default is 2.
-
-    Returns:
-        dict: Status and message.
-    """
-    global camera_manager
-    try:
-        # Create camera processes
-        for index in range(num_processes):
-            camera_manager.create_camera_process(index)
-        return True, f"Created {num_processes} camera processes"
-    except Exception as e:
-        # Handle any other exceptions that might occur
-        return False, f"Error creating camera processes: {e}"
-
-def activate_all_cameras():
-    """
-    Activates all camera processes managed by the CameraManager.
-
-    Returns:
-        dict: Status and message.
-    """
-    global camera_manager
-    try:
-        # Activate all camera processes
-        activation_result = camera_manager.activate_all_cameras_processes()
-        return {"status": "success", "message": "Activated all cameras"}, 200
-    except Exception as e:
-        # Handle any other exceptions that might occur
-        return {"status": "error", "message": f"Error activating all cameras: {e}"}, 500
-
-def closing_all_cameras():
-    """
-    Closing all camera processes managed by the CameraManager.
-
-    Returns:
-        dict: Status and message.
-    """
-    global camera_manager
-    try:
-        # closing all camera processes
-        activation_result = camera_manager.close_all_cameras_processes()
-        return {"status": "success", "message": "Closing all cameras"}, 200
-    except Exception as e:
-        # Handle any other exceptions that might occur
-        return {"status": "error", "message": f"Error closing all cameras: {e}"}, 500
-
-def check_and_launch_CrSDK_HTTPS_Server_thread():
-    """
-    Function to check and launch CrSDK_HTTPS_Server in a separate thread.
-    """
-    crsdk_manager.check_and_launch_CrSDK_HTTPS_Server()
 
 def signal_handler(sig, frame):
     """
     Signal handler function for graceful shutdown.
+
+    Parameters:
+        sig (int): The signal number.
+        frame (frame): The current stack frame.
     """
     shutdown_event.set()  # Signal graceful shutdown
-    print('Graceful shutdown initiated.')
-
-# Register signal handler for graceful shutdown
-signal.signal(signal.SIGINT, signal_handler)
-signal.signal(signal.SIGTERM, signal_handler)
-
+    
 async def main():
     """
     Main function to run the program.
     """
     try:
+        # Register signal handlers for graceful shutdown
+        signal.signal(signal.SIGINT, signal_handler)
+        signal.signal(signal.SIGTERM, signal_handler)
+
+        # Parse command-line arguments
+        parser = argparse.ArgumentParser(description="Camera Mode Indicator Script")
+        parser.add_argument("num_cameras", type=int, help="Number of cameras to process")
+        args = parser.parse_args()
+        num_cameras = args.num_cameras
+
         # Initialize DockerContainerManager
         docker_manager = DockerContainerManager()
 
         # Check and start Docker container
-        success, message = docker_manager.check_and_start_docker_container()
+        docker_container_success, docker_message = docker_manager.check_and_start_docker_container()
 
-        if success:
-            success, message = docker_manager.is_rabbitmq_server_up()
-            print(f"rabbitmq server startup status: {success}, Message: {message}")
+        if docker_container_success:
+            # Check if RabbitMQ server is up
+            rabbitmq_server_up, rabbitmq_message = docker_manager.is_rabbitmq_server_up()
+            if rabbitmq_server_up:
+                print(rabbitmq_message)
+            else:
+                print(rabbitmq_message)
+                return
         else:
             print("Failed to create RabbitMQ container")
+            return
 
-        # Create camera processes using the CameraManager
-        status, message = create_camera_processes()
-
-        if status:
-            print(f"Create camera processes status: {status}, Message: {message}")
+        # Create CrSDK_HTTPS_Server process
+        crsdk_process_result, crsdk_process_message = crsdk_manager.create_CrSDK_process()
+        if crsdk_process_result:
+            print(crsdk_process_message)
         else:
-            print("Failed to create camera processes")
+            print(crsdk_process_message)
+            return
 
-        # Launch CrSDK_HTTPS_Server function in a separate thread
-        check_and_launch_thread = multiprocessing.Process(target=check_and_launch_CrSDK_HTTPS_Server_thread)
-        check_and_launch_thread.start()
-
-        # Activate all camera processes managed by the CameraManager
-        activate_camera_result_tuple = activate_all_cameras()
-        activate_camera_result = activate_camera_result_tuple[0]
-
-        # Check the status in the result
-        if activate_camera_result["status"] == "success":
-            print("Camera has been activated successfully!")
+        # Active CrSDK_HTTPS_Server process
+        activate_crsdk_result, activate_crsdk_message = crsdk_manager.activate_CrSDK_processes()
+        if activate_crsdk_result:
+            print(activate_crsdk_message)
         else:
-            print("Error activating camera:", activate_camera_result["message"])
+            print(activate_crsdk_message)
+            return
+
+        # Create camera processes
+        camera_processes_success, camera_processes_message = camera_manager.create_camera_process(num_cameras)
+        if camera_processes_success:
+            print(camera_processes_message)
+        else:
+            print(camera_processes_message)
+            return
+
+        # Activate all camera processes
+        activate_camera_result, activate_camera_message  = camera_manager.activate_all_cameras_processes()
+        if activate_camera_result:
+            print(activate_camera_message)
+        else:
+            print(activate_camera_message)
+            return
 
         # Infinite loop to keep the script running
         while True:
             if shutdown_event.is_set():
-                break  # Exit the loop immediately if shutdown_event is set
+                break  # Exit the loop if shutdown event is set
             time.sleep(1)
 
     except KeyboardInterrupt:
@@ -137,18 +106,26 @@ async def main():
         shutdown_event.set()  # Signal all processes to shut down
 
     finally:
+
+        # Gracefully terminate CrSDK processes
+        if crsdk_manager.process is not None and crsdk_manager.process.is_alive():
+            print(f"Closing CrSDK process: {crsdk_manager.process}")
+            crsdk_manager.process.terminate()
+            crsdk_manager.process.join()
+            crsdk_manager.process.close()
+        else:
+            print("CrSDK process is not alive")
+            
         # Gracefully terminate camera processes
-        for process, _ in camera_manager.cameras_processes:
-            if process is not None and process.is_alive():
-                print(f"Closing process: {process}")
-                process.terminate()
-                process.join()
-
-        # Terminate the CrSDK_HTTPS_Server process if running
-        if check_and_launch_thread.is_alive():
-            check_and_launch_thread.terminate()
-            check_and_launch_thread.join()
-
+        for camera_process, _ in camera_manager.cameras_processes:
+            if camera_process is not None and camera_process.is_alive():
+                print(f"Closing camera process: {camera_process}")
+                camera_process.terminate()
+                camera_process.join()
+                crsdk_manager.process.close()
+            else:
+                print(f"{camera_process.name} is not alive")
+            
         print("Script exiting.")
         # Perform any final cleanup here, like closing files or database connections
 

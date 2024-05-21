@@ -94,7 +94,7 @@ class DockerContainerManager:
         Returns:
             Tuple[bool, str]: A tuple containing success flag (bool) and a message (str).
         """
-        self.logger.info("Testing connection with local RabbitMQ server")
+        self.logger.info("Testing connection with local RabbitMQ server...")
         while True:
             try:
                 connection_params = pika.ConnectionParameters(

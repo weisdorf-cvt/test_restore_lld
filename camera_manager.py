@@ -3,7 +3,9 @@ import subprocess
 import sys
 import time
 from multiprocessing import Process, ProcessError
+from multiprocessing.synchronize import Event
 from turtle import Terminator
+from typing import List, Tuple
 
 class CameraManager:
     """
@@ -31,47 +33,58 @@ class CameraManager:
         camera_manager.close_all_cameras_processes()
     """
 
-    def __init__(self, shutdown_event):
+    def __init__(self, shutdown_event : Event, cameras_processes : List[Tuple[Process, Event]] = []):
         """
         Initializes the CameraManager instance.
 
         Parameters:
             shutdown_event (multiprocessing.Event): Event object for graceful shutdown.
         """
-        self.cameras_processes = []
         self.shutdown_event = shutdown_event  # Store the shutdown_event
+        self.cameras_processes = cameras_processes
 
-    def create_camera_process(self, index):
+    def create_camera_process(self, num_cameras):
         """
         Creates a new camera process and appends it to the cameras_processes list.
 
         Parameters:
-            index (int): Index of the camera process.
+            num_cameras (int): The number of camera processes to create.
+
+        Returns:
+            tuple: (bool, str) indicating success and a message.
         """
         try:
-            camera_process = Process(target=self.check_and_launch_cpp_program, args=(index, self.shutdown_event))
-            self.cameras_processes.append((camera_process, self.shutdown_event))
+            # Create camera processes
+            for index in range(num_cameras):
+                camera_process = Process(target=self.check_and_launch_cpp_program, args=(index, self.shutdown_event))
+                camera_process.name = f"camera process {index}"
+                self.cameras_processes.append((camera_process, self.shutdown_event))
+
+            return True, f"Created {num_cameras} camera processes"
         except Exception as e:
-            print(f"Error creating process for camera {index}: {e}", exc_info=True)
+            return False, f"Error creating camera processes: {e}"
 
     def activate_all_cameras_processes(self):
         """
         Activates all camera processes by starting each process.
 
         Returns:
-            dict: Status and message indicating success or error.
+            tuple: (bool, str) indicating success and a message.
         """
         try:
             if not self.cameras_processes:
-                return {"status": "error", "message": "No cameras to activate"}
+                return False, f"No cameras to activate"
 
-            for process, self.shutdown_event in self.cameras_processes:
+            updated_processes = []
+            for process, shutdown_event in self.cameras_processes:
                 process.start()
+                updated_processes.append((process, shutdown_event))
 
-            return {"status": "success", "message": "Activated all cameras"}
+            self.cameras_processes = updated_processes
+            return True, "Activated all cameras"
         except Exception as e:
             print(f"Error activating all cameras: {e}")
-            return {"status": "error", "message": f"Error activating all cameras: {e}"}
+            return False, f"Error activating all cameras: {e}"
 
     def close_all_cameras_processes(self):
         """
@@ -139,7 +152,7 @@ class CameraManager:
             print(f"Error closing camera at index {index}: {e}")
             return {"status": "error", "message": f"Error closing camera at index {index}: {e}"}, 500
 
-    def check_and_launch_cpp_program(self, index, shutdown_event):
+    def check_and_launch_cpp_program(self, index, shutdown_event: Event):
         """
         Checks if the C++ program for a specific camera is running, and launches it if not.
 
@@ -152,6 +165,7 @@ class CameraManager:
         """
         try:
             main_path = "main_v0.2.0_release_network"
+            
             if getattr(sys, 'frozen', False):
                 main_path = os.path.join(sys._MEIPASS, main_path)
             else:
@@ -160,10 +174,10 @@ class CameraManager:
             while not shutdown_event.is_set():
                 if not os.path.exists(main_path):
                     print(f"C++ program not found at: {main_path}")
-                    return False, "C++ program not found."
+                    return 
 
                 if not subprocess.run(['pgrep', '-f', f'{main_path} decklink {index}'], capture_output=True).stdout.strip():
-                    process = subprocess.Popen([main_path, 'decklink', str(index)])
+                    self.cameras_processes[index] = subprocess.Popen([main_path, 'decklink', str(index)])
                     print(f"C++ program at index {index} launched successfully.")
 
                 # Check the shutdown event periodically
@@ -174,6 +188,5 @@ class CameraManager:
 
         except subprocess.CalledProcessError as e:
             print(f"Error checking and launching C++ program at index {index}: {e}")
-            return False, f"Error checking and launching C++ program at index {index}: {e}"
-        except (ProcessError, BrokenPipeError, Terminator):
-            pass
+        except (ProcessError, BrokenPipeError, Exception) as e:
+            print(f"Exception occurred: {e}")

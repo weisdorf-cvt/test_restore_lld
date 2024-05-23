@@ -182,6 +182,7 @@ class CameraManager:
                 # Check the shutdown event periodically
                 for _ in range(60):  # Check every 60 seconds
                     if shutdown_event.is_set():
+                        time.sleep(1)
                         print(f"camera process {index} Exiting...")
                         return  # Exit the loop immediately if shutdown_event is set
                     time.sleep(1)

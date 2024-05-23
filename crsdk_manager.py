@@ -32,7 +32,7 @@ class CrsdkManager:
         """
         try:
             self.process = multiprocessing.Process(target=self.check_and_launch_CrSDK_HTTPS_Server, args=(self.shutdown_event,))
-            self.process.name = "CrSDK process" 
+            self.process.name = "CrSDK process"
             return True, "Created CrSDK process"
         except Exception as e:
             return False, f"Error creating CrSDK process: {e}"
@@ -80,9 +80,9 @@ class CrsdkManager:
 
                 result = subprocess.run(['pgrep', '-fx', main_path], capture_output=True, text=True)
                 if not result.stdout:
-                    # Start the program in a new terminal window using xterm in a new process group
+                    # Start the program in a new terminal window using xterm without the -hold option
                     self.process = subprocess.Popen(
-                        ['xterm', '-hold', '-e', main_path],
+                        ['xterm', '-e', main_path],
                         preexec_fn=os.setsid  # Start the process in a new session
                     )
                     self.terminal_pid = self.process.pid

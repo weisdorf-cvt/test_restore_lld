@@ -25,7 +25,6 @@ def signal_handler(sig, frame):
         frame (frame): The current stack frame.
     """
     shutdown_event.set()  # Signal graceful shutdown
-    time.sleep(1)  # Give time to complete cleanup
 
 # Register signal handlers for graceful shutdown
 signal.signal(signal.SIGINT, signal_handler)
@@ -68,7 +67,7 @@ async def main():
             print(crsdk_process_message)
             return
 
-        # Activate CrSDK_HTTPS_Server process
+        # Active CrSDK_HTTPS_Server process
         activate_crsdk_result, activate_crsdk_message = crsdk_manager.activate_CrSDK_processes()
         if activate_crsdk_result:
             print(activate_crsdk_message)
@@ -107,7 +106,7 @@ async def main():
         shutdown_event.set()  # Signal all processes to shut down
 
     finally:
-        time.sleep(1)
+        time.sleep(2)
 
         # Gracefully terminate CrSDK processes
         if crsdk_manager.process is not None and crsdk_manager.process.is_alive():

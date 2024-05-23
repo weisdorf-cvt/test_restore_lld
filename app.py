@@ -1,12 +1,8 @@
 import argparse
 import asyncio
 import multiprocessing
-import os
 import signal
 import time
-from typing import Tuple
-
-import psutil
 
 # Import the necessary classes from other files
 from camera_manager import CameraManager
@@ -29,16 +25,17 @@ def signal_handler(sig, frame):
         frame (frame): The current stack frame.
     """
     shutdown_event.set()  # Signal graceful shutdown
-    
+    time.sleep(1)  # Give time to complete cleanup
+
+# Register signal handlers for graceful shutdown
+signal.signal(signal.SIGINT, signal_handler)
+signal.signal(signal.SIGTERM, signal_handler)
+
 async def main():
     """
     Main function to run the program.
     """
     try:
-        # Register signal handlers for graceful shutdown
-        signal.signal(signal.SIGINT, signal_handler)
-        signal.signal(signal.SIGTERM, signal_handler)
-
         # Parse command-line arguments
         parser = argparse.ArgumentParser(description="Camera Mode Indicator Script")
         parser.add_argument("num_cameras", type=int, help="Number of cameras to process")
@@ -71,13 +68,15 @@ async def main():
             print(crsdk_process_message)
             return
 
-        # Active CrSDK_HTTPS_Server process
+        # Activate CrSDK_HTTPS_Server process
         activate_crsdk_result, activate_crsdk_message = crsdk_manager.activate_CrSDK_processes()
         if activate_crsdk_result:
             print(activate_crsdk_message)
         else:
             print(activate_crsdk_message)
-            return
+            return  
+
+        time.sleep(1)
 
         # Create camera processes
         camera_processes_success, camera_processes_message = camera_manager.create_camera_process(num_cameras)
@@ -98,6 +97,8 @@ async def main():
         # Infinite loop to keep the script running
         while True:
             if shutdown_event.is_set():
+                print("\nShutdown event set. \nExiting the program...")
+
                 break  # Exit the loop if shutdown event is set
             time.sleep(1)
 
@@ -106,6 +107,7 @@ async def main():
         shutdown_event.set()  # Signal all processes to shut down
 
     finally:
+        time.sleep(1)
 
         # Gracefully terminate CrSDK processes
         if crsdk_manager.process is not None and crsdk_manager.process.is_alive():

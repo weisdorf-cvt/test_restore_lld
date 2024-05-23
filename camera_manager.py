@@ -2,9 +2,7 @@ import os
 import subprocess
 import sys
 import time
-from multiprocessing import Process, ProcessError
-from multiprocessing.synchronize import Event
-from turtle import Terminator
+import multiprocessing 
 from typing import List, Tuple
 
 class CameraManager:
@@ -33,7 +31,7 @@ class CameraManager:
         camera_manager.close_all_cameras_processes()
     """
 
-    def __init__(self, shutdown_event : Event, cameras_processes : List[Tuple[Process, Event]] = []):
+    def __init__(self, shutdown_event : multiprocessing.Event, cameras_processes : List[Tuple[multiprocessing.Process, multiprocessing.Event]] = []):
         """
         Initializes the CameraManager instance.
 
@@ -56,7 +54,7 @@ class CameraManager:
         try:
             # Create camera processes
             for index in range(num_cameras):
-                camera_process = Process(target=self.check_and_launch_cpp_program, args=(index, self.shutdown_event))
+                camera_process = multiprocessing.Process(target=self.check_and_launch_cpp_program, args=(index, self.shutdown_event))
                 camera_process.name = f"camera process {index}"
                 self.cameras_processes.append((camera_process, self.shutdown_event))
 
@@ -152,7 +150,7 @@ class CameraManager:
             print(f"Error closing camera at index {index}: {e}")
             return {"status": "error", "message": f"Error closing camera at index {index}: {e}"}, 500
 
-    def check_and_launch_cpp_program(self, index, shutdown_event: Event):
+    def check_and_launch_cpp_program(self, index, shutdown_event: multiprocessing.Event):
         """
         Checks if the C++ program for a specific camera is running, and launches it if not.
 
@@ -177,16 +175,18 @@ class CameraManager:
                     return 
 
                 if not subprocess.run(['pgrep', '-f', f'{main_path} decklink {index}'], capture_output=True).stdout.strip():
-                    self.cameras_processes[index] = subprocess.Popen([main_path, 'decklink', str(index)])
-                    print(f"C++ program at index {index} launched successfully.")
+                    process = subprocess.Popen([main_path, 'decklink', str(index)])
+                    self.cameras_processes[index] = process
+                    print(f"Camera process {index} launched successfully with PID {process.pid}.")
 
                 # Check the shutdown event periodically
                 for _ in range(60):  # Check every 60 seconds
                     if shutdown_event.is_set():
+                        print(f"camera process {index} Exiting...")
                         return  # Exit the loop immediately if shutdown_event is set
                     time.sleep(1)
 
         except subprocess.CalledProcessError as e:
             print(f"Error checking and launching C++ program at index {index}: {e}")
-        except (ProcessError, BrokenPipeError, Exception) as e:
+        except (multiprocessing.ProcessError, BrokenPipeError, Exception) as e:
             print(f"Exception occurred: {e}")

@@ -52,16 +52,14 @@ class CrsdkManager:
             return True, "Activated CrSDK process"
         except Exception as e:
             return False, f"Error activating CrSDK process: {e}"
-
+    
     def check_and_launch_CrSDK_HTTPS_Server(self, shutdown_event: multiprocessing.Event) -> Tuple[bool, str]:
         """
         Checks if the CrSDK_HTTPS_Server program is running, and launches it if not. The function
         continuously checks the server status and manages its lifecycle, including responding to 
         termination signals.
-
         Parameters:
             shutdown_event (multiprocessing.synchronize.Event): Event object for graceful shutdown.
-
         Returns:
             Tuple[bool, str]: A tuple containing the success flag and a message.
         """
@@ -78,6 +76,7 @@ class CrsdkManager:
                 if not os.path.exists(main_path):
                     return False, f"CrSDK_HTTPS_Server program not found at: {main_path}"
 
+                # Check if the process is already running
                 result = subprocess.run(['pgrep', '-fx', main_path], capture_output=True, text=True)
                 if not result.stdout:
                     # Start the program in a new terminal window using xterm without the -hold option
@@ -92,9 +91,29 @@ class CrsdkManager:
                         print(f"CrSDK_HTTPS_Server process launched successfully with PID {self.process_pid} and terminal PID {self.terminal_pid}")
                     else:
                         print("Failed to get child PID")
+
+                    while True:
+                        if shutdown_event.is_set():
+                            print("CrSDK process Exiting...")
+                            self.terminate_CrSDK_HTTPS_Server()
+                            return
+
+                        # Check if the process has terminated
+                        return_code = self.process.poll()
+                        if return_code is not None:
+                            print(f"CrSDK_HTTPS_Server process exited with code {return_code}")
+                            if return_code == 0:
+                                print("CrSDK_HTTPS_Server process exited successfully.")
+                                break  # Exit the loop if the process succeeded
+                            else:
+                                print("CrSDK_HTTPS_Server process failed, restarting...")
+                                break  # Exit the loop to restart the process
+                        time.sleep(1)
+
                 else:
                     print("CrSDK_HTTPS_Server program is already running.")
 
+                # Wait for 60 seconds before checking again
                 for _ in range(60):
                     if shutdown_event.is_set():
                         print("CrSDK process Exiting...")
@@ -107,8 +126,8 @@ class CrsdkManager:
         except Exception as e:
             return False, f"Caught an unexpected error: {e}"
 
-        return True, "Operation completed successfully."
-
+        return True, "Operation completed successfully." 
+    
     def _get_child_pid(self, parent_pid: int) -> int:
         """
         Gets the PID of the child process running inside the terminal emulator.

@@ -215,17 +215,20 @@ class CrsdkManager:
     Manages the CrSDK_HTTPS_Server processes.
     """
 
-    def __init__(self, shutdown_event: multiprocessing.Event):
+    def __init__(self, shutdown_event: multiprocessing.Event, start_program_CrSDK: multiprocessing.Event):
         """
         Initializes the CrsdkManager instance.
         
         Parameters:
             shutdown_event (multiprocessing.synchronize.Event): Event object for graceful shutdown.
+            start_program_CrSDK (multiprocessing.synchronize.Event): Event object for Restart the CrSDK program.
         """
         self.shutdown_event = shutdown_event
+        self.start_program_CrSDK = start_program_CrSDK
         self.terminal_process = None
         self.terminal_pid = None
         self.process_pid = None
+        self.exited_successfully = False
 
     def create_CrSDK_process(self) -> Tuple[bool, str]:
         """
@@ -235,7 +238,7 @@ class CrsdkManager:
             Tuple[bool, str]: A tuple containing the success flag and a message.
         """
         try:
-            self.terminal_process = multiprocessing.Process(target=self.check_and_launch_CrSDK_HTTPS_Server, args=(self.shutdown_event,))
+            self.terminal_process = multiprocessing.Process(target=self.check_and_launch_CrSDK_HTTPS_Server, args=(self.shutdown_event, self.start_program_CrSDK,))
             self.terminal_process.name = "CrSDK process"
             return True, "Created CrSDK process"
         except Exception as e:
@@ -257,13 +260,14 @@ class CrsdkManager:
         except Exception as e:
             return False, f"Error activating CrSDK process: {e}"
 
-    def check_and_launch_CrSDK_HTTPS_Server(self, shutdown_event: multiprocessing.Event) -> Tuple[bool, str]:
+    def check_and_launch_CrSDK_HTTPS_Server(self, shutdown_event: multiprocessing.Event, start_program_CrSDK: multiprocessing.Event) -> Tuple[bool, str]:
         """
         Checks if the CrSDK_HTTPS_Server program is running, and launches it if not. The function
         continuously checks the server status and manages its lifecycle, including responding to 
         termination signals.
         Parameters:
             shutdown_event (multiprocessing.synchronize.Event): Event object for graceful shutdown.
+            start_program_CrSDK (multiprocessing.synchronize.Event): Event object for Restart the CrSDK program.
         Returns:
             Tuple[bool, str]: A tuple containing the success flag and a message.
         """
@@ -276,16 +280,15 @@ class CrsdkManager:
             else:
                 main_path = os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), main_path)
 
-            exited_successfully = False
-
             while not shutdown_event.is_set():
                 if not os.path.exists(main_path):
                     return False, f"CrSDK_HTTPS_Server program not found at: {main_path}"
+                
 
                 # Check if the process is already running
                 result = subprocess.run(['pgrep', '-fx', main_path], capture_output=True, text=True)
                 if not result.stdout:
-                    if not exited_successfully:
+                    if not self.exited_successfully or start_program_CrSDK.is_set():
 
                         # File to store the exit code
                         exit_code_file = "/tmp/crsdk_exit_code.txt"
@@ -299,6 +302,8 @@ class CrsdkManager:
                             print(f"CrSDK_HTTPS_Server process launched successfully with PID {self.process_pid} and terminal PID {self.terminal_pid}")
                         else:
                             print("Failed to get child PID")
+
+                        start_program_CrSDK.clear()
 
                         while True:
                             if shutdown_event.is_set():
@@ -318,21 +323,21 @@ class CrsdkManager:
                                         print(f"CrSDK_HTTPS_Server process exited with code {child_exit_code}")
                                         if child_exit_code == 0:
                                             print("CrSDK_HTTPS_Server process exited successfully.")
-                                            exited_successfully = True
+                                            self.exited_successfully = True
                                             break  # Exit the loop if the process succeeded
                                         else:
                                             print("CrSDK_HTTPS_Server process failed, restarting...")
-                                            exited_successfully = False
+                                            self.exited_successfully = False
                                             break  # Exit the loop to restart the process
 
                             time.sleep(1)
                     else:
-                        print("The running of the CrSDK_HTTPS_Server program was stopped by the user with a signal from the keyboard.")
+                        print(f"\nThe running of the CrSDK_HTTPS_Server program was stopped by the user with a signal from the keyboard.\nPlease press `Ctrl+\` on your keyboard to run the program again")
                 else:
                     print("CrSDK_HTTPS_Server program is already running.")
 
                 # Wait for 60 seconds before checking again
-                for _ in range(60):
+                for _ in range(30):
                     if shutdown_event.is_set():
                         print("CrSDK process Exiting...")
                         self.terminate_CrSDK_HTTPS_Server()

@@ -108,14 +108,14 @@ async def main():
     finally:
         time.sleep(2)
 
-        # Gracefully terminate CrSDK processes
-        if crsdk_manager.process is not None and crsdk_manager.process.is_alive():
-            print(f"Closing CrSDK process: {crsdk_manager.process}")
-            crsdk_manager.process.terminate()
-            crsdk_manager.process.join()
-            crsdk_manager.process.close()
-        else:
-            print("CrSDK process is not alive")
+        # # Gracefully terminate CrSDK processes
+        # if crsdk_manager.process is not None and crsdk_manager.process.is_alive():
+        #     print(f"Closing CrSDK process: {crsdk_manager.process}")
+        #     crsdk_manager.process.terminate()
+        #     crsdk_manager.process.join()
+        #     crsdk_manager.process.close()
+        # else:
+        #     print("CrSDK process is not alive")
             
         # Gracefully terminate camera processes
         for camera_process, _ in camera_manager.cameras_processes:

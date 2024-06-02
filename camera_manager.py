@@ -73,13 +73,14 @@ class CameraManager:
             if not self.cameras_processes:
                 return False, f"No cameras to activate"
 
+            print("Activate all cameras...")
             updated_processes = []
             for process, shutdown_event in self.cameras_processes:
                 process.start()
                 updated_processes.append((process, shutdown_event))
 
             self.cameras_processes = updated_processes
-            return True, "Activated all cameras"
+            return True, "All cameras have been activated successfully"
         except Exception as e:
             print(f"Error activating all cameras: {e}")
             return False, f"Error activating all cameras: {e}"
@@ -180,7 +181,7 @@ class CameraManager:
                     print(f"Camera process {index} launched successfully with PID {process.pid}.")
 
                 # Check the shutdown event periodically
-                for _ in range(60):  # Check every 60 seconds
+                for _ in range(10):  # Check every 60 seconds
                     if shutdown_event.is_set():
                         time.sleep(1)
                         print(f"camera process {index} Exiting...")

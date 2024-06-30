@@ -54,6 +54,7 @@ class DockerContainerManager:
                         name='lld-rabbit',
                         detach=True,
                         ports={'15672/tcp': 15672, '5672/tcp': 5672}
+                        group_add=[os.getgid()]  # Add current user's group ID to Docker group inside the container
                     )
                     self.logger.info("Docker container created and started successfully.")
                     return True, "Docker container created and started successfully."

@@ -33,8 +33,8 @@ class DockerContainerManager:
         pika_logger = logging.getLogger('pika')
         pika_logger.setLevel(logging.CRITICAL)
         
-        # Initialize Docker client
-        self.docker_client = docker.from_env()
+        # Initialize Docker client with explicit URL
+        self.docker_client = docker.DockerClient(base_url='unix://var/run/docker.sock')
 
     def check_and_start_docker_container(self):
         """
@@ -54,7 +54,6 @@ class DockerContainerManager:
                         'rabbitmq-image:1.0.0',
                         name='lld-rabbit',
                         detach=True,
-                        network_mode='host',
                         ports={'15672/tcp': 15672, '5672/tcp': 5672},
                         group_add=[os.getgid()]
                     )

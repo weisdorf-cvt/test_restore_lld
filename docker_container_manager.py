@@ -1,4 +1,5 @@
 import logging
+import os
 import docker
 import pika
 import time
@@ -50,11 +51,12 @@ class DockerContainerManager:
                     return True, "Docker container started successfully."
                 else:
                     self.docker_client.containers.run(
-                        'rabbitmq:3-management',
+                        'rabbitmq-image:1.0.0',
                         name='lld-rabbit',
                         detach=True,
-                        ports={'15672/tcp': 15672, '5672/tcp': 5672}
-                        group_add=[os.getgid()]  # Add current user's group ID to Docker group inside the container
+                        network_mode='host',
+                        ports={'15672/tcp': 15672, '5672/tcp': 5672},
+                        group_add=[os.getgid()]
                     )
                     self.logger.info("Docker container created and started successfully.")
                     return True, "Docker container created and started successfully."

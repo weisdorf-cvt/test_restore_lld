@@ -4,6 +4,7 @@ Dodrio-local-server is a local server implemented in Python using Flask. It is d
 
 ## Table of Contents
 - [Requirements](#requirements)
+- [Guide: Docker & RabbitMQ](#guide-docker--rabbitmq)
 - [Getting Started](#getting-started)
 - [Configuration](#configuration)
 - [Usage](#usage)
@@ -16,29 +17,39 @@ Make sure you have the following installed:
 - Python 3.x
 - pip: [https://pip.pypa.io/en/stable/installation/](https://pip.pypa.io/en/stable/installation/)
 
-**Installing RabbitMQ Server**
+## Guide: Docker & RabbitMQ
 
-If you don't have RabbitMQ server installed, you can follow these steps:
+1. **Update & Install:**
+   ```bash
+   sudo apt update -y && sudo apt install docker.io -y
+   ```
 
-1. **Download the RabbitMQ Docker Image:**
+2. **User Setup:**
+   ```bash
+   sudo usermod -aG docker $USER
+   sudo chmod g+rw /var/run/docker.sock
+   ```
+   *Log out and back in for changes to take effect.*
 
-```bash
-docker pull rabbitmq:3-management
-```
+3. **Load RabbitMQ Image:**
+   ```bash
+   sudo docker load -i "rabbitmq-image.tar.gz"
+   ```
+   *Replace with the actual path to your image file.*
 
-2. **Run the RabbitMQ Docker Container:**
-
-```bash
-docker run rabbitmq:3-management
-```
+4. **Run RabbitMQ (if needed):**
+   ```bash
+   docker container inspect rabbitmq || sudo docker run -d --name rabbitmq -p 15672:15672 -p 5672:5672 rabbitmq-image:1.0.0
+   ```
+   *This checks if a container named "rabbitmq" exists, and only runs it if not found.*
 
 ## Getting Started
 
 1. Clone the repository:
 
     ```bash
-    git clone https://github.com/your-username/Dodrio-local-server.git
-    cd Dodrio-local-server
+    git clone https://github.com/itzikChaver/LLD-Supervisor.git
+    cd LLD-Supervisor
     ```
 
 2. Install dependencies:
@@ -49,13 +60,11 @@ docker run rabbitmq:3-management
 
 ## Usage
 
-Run the Flask application:
+Run the project:
 
 ```bash
 python app.py
 ```
-
-This will start the local server. Visit `http://localhost:5000` in your browser to access the application.
 
 ## Compiling to Executable
 
@@ -120,7 +129,7 @@ systemctl --user enable lld-prod.service
 systemctl --user start lld-prod.service
 ```
 
-7. **Reboot the System**: You can now reboot the system, and after the user lldp1 logs in (or if you have auto-login enabled), the "lld-prod" service should automatically start as a user service.
+7. **Reboot the System**: You can now reboot the system, and after the user lldp logs in (or if you have auto-login enabled), the "lld-prod" service should automatically start as a user service.
 
 These steps should help you create and set up the user service unit in systemd for the user lldp`<jetson number>`. Adjust the service unit file and paths as necessary to match your specific configuration.
 

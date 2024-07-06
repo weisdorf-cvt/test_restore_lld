@@ -31,11 +31,16 @@ Make sure you have the following installed:
    ```
    *Log out and back in for changes to take effect.*
 
-3. **Load RabbitMQ Image:**
+3. **Load or pull RabbitMQ Image:**
    ```bash
    sudo docker load -i "rabbitmq-image.tar.gz"
    ```
    *Replace with the actual path to your image file.*
+
+   Or pull the image from the remote repository in case it cannot be loaded
+   ```bash
+   docker pull itzikhaver1/rabbitmq-image:1.0.0
+   ```
 
 4. **Run RabbitMQ (if needed):**
    ```bash

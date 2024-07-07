@@ -1,6 +1,24 @@
-# Dodrio-local-server
+# LLD Supervisor
 
-Dodrio-local-server is a local server implemented in Python using Flask. It is designed to receive messages from RabbitMQ and send them to AWS.
+**Project Description: LLD Supervisor**
+
+The LLD Supervisor is a Python-based monitoring and control system designed to manage the execution of the LLD (Low-Level Detection) project. LLD is a C++ image processing and object detection application compiled into an executable file. The LLD Supervisor serves as an essential tool for ensuring the reliability and continuous operation of the LLD process.
+
+**Key Features:**
+
+* **Process Management:**
+    - Launches the LLD executable.
+    - Continuously monitors the LLD process.
+    - Automatically restarts the LLD process if it crashes or terminates unexpectedly.
+    - Ensures the LLD application remains operational, maximizing uptime and minimizing disruptions.
+
+* **Message Queue Integration:**
+    - Establishes a connection to a message queue (e.g., RabbitMQ).
+    - Facilitates communication between the LLD Supervisor and other components of the system.
+
+* **Camera Control:**
+    - Launches and manages a separate executable responsible for controlling the camera used by the LLD project.
+    - Coordinates camera operations with the LLD process to ensure 
 
 ## Table of Contents
 - [Requirements](#requirements)

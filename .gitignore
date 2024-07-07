@@ -16,11 +16,17 @@ config.conf
 # Ignore a directory named "secrets"
 secrets/
 
+# Ignore a directory named "LLD_Supervisor.egg-info"
+LLD_Supervisor.egg-info/
+
 # Ignore a directory named "__pycache__"
 __pycache__/
 
 # Ignore a directory named "dist"
 dist/
+
+# Ignore a directory named "lldebv"
+lldenv/
 
 # Ignore a directory named "build"
 build/

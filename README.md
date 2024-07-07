@@ -86,8 +86,9 @@ Make sure you have the following installed:
 Run the project:
 
 ```bash
-python app.py
+python3 app.py <num of cameras>
 ```
+*The number of cameras represents the number of cameras from which the project will continue video and run the image processing on the video*
 
 ## Compiling to Executable
 

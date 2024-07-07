@@ -163,7 +163,7 @@ class CameraManager:
             tuple: (bool, str) indicating success (True/False) and a message.
         """
         try:
-            main_path = "main_v0.2.0_release_network"
+            main_path = "lld_v0.2.2_release_network"
             
             if getattr(sys, 'frozen', False):
                 main_path = os.path.join(sys._MEIPASS, main_path)

@@ -101,7 +101,7 @@ pip install pyinstaller
 Navigate to this path in the project using the command:
 
 ```bash
-cd dodrio-local-server/pythonic_sender
+cd LLD-Supervisor
 ```
 
 And finally type the following command:

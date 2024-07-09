@@ -4,6 +4,7 @@ import sys
 import time
 import multiprocessing 
 from typing import List, Tuple
+import signal
 
 class CameraManager:
     """
@@ -21,6 +22,8 @@ class CameraManager:
         activate_camera_by_index(self, index): Activates a specific camera process.
         close_camera_by_index(self, index): Closes a specific camera process.
         check_and_launch_cpp_program(self, index, shutdown_event): Checks and launches the C++ program.
+        terminate_camera_process(self, index): Closes a specific camera process.
+        send_signal_to_process(self, pid, signal_type): Sends a specified signal to a process with the given PID.
 
     Example Usage:
         shutdown_event = multiprocessing.Event()  
@@ -37,6 +40,7 @@ class CameraManager:
 
         Parameters:
             shutdown_event (multiprocessing.Event): Event object for graceful shutdown.
+            cameras_processes (List[Tuple[multiprocessing.Process, multiprocessing.Event]]): List of tuples containing camera processes and their respective events.
         """
         self.shutdown_event = shutdown_event  # Store the shutdown_event
         self.cameras_processes = cameras_processes
@@ -180,15 +184,73 @@ class CameraManager:
                     self.cameras_processes[index] = process
                     print(f"Camera process {index} launched successfully with PID {process.pid}.")
 
-                # Check the shutdown event periodically
-                for _ in range(10):  # Check every 60 seconds
+                while True:
                     if shutdown_event.is_set():
                         time.sleep(1)
                         print(f"camera process {index} Exiting...")
+                        # self.terminate_camera_process(index)
                         return  # Exit the loop immediately if shutdown_event is set
+                    time.sleep(1)
+
+                    # Check if the process has terminated
+                    return_code = self.cameras_processes[index].poll()
+                    if return_code is not None:
+                        print(f"camera process exited with code {return_code}")
+                        if return_code == 0:
+                            print("camera process exited successfully.")
+                            break  # Exit the loop if the process succeeded
+                        else:
+                            print("camera process failed, restarting...")
+                            break  # Exit the loop to restart the process
                     time.sleep(1)
 
         except subprocess.CalledProcessError as e:
             print(f"Error checking and launching C++ program at index {index}: {e}")
         except (multiprocessing.ProcessError, BrokenPipeError, Exception) as e:
-            print(f"Exception occurred: {e}")
+            print(f"Exception occurred: {e}") 
+    
+    def terminate_camera_process(self, index):
+        """
+        Terminates the camera process.
+        Parameters:
+            index (int): Index of the camera process to be terminated.
+        """
+        process, _ = self.cameras_processes[index]  # Unpack the tuple
+
+        # First, try to terminate the crsdk process with SIGINT
+        if process.pid:
+            print(f"Attempting to send SIGINT (signal 2) to camera {index} process {process.pid}")
+            success, message = self.send_signal_to_process(process.pid, signal.SIGINT)
+            print(message)
+            time.sleep(2)  # Give the server process time to handle the signal and terminate gracefully
+        else:
+            print("No server PID found to terminate")
+
+        # Ensure the process is terminated
+        if process.is_alive():
+            print(f"Terminating the process: {process}")
+            process.terminate()
+            process.join()
+
+    @staticmethod
+    def send_signal_to_process(pid: int, signal_type: int = signal.SIGINT) -> Tuple[bool, str]:
+        """
+        Sends a specified signal to a process with the given PID.
+
+        Parameters:
+            pid (int): The process ID to which the signal will be sent.
+            signal_type (int): The signal type to send (default is SIGINT).
+
+        Returns:
+            Tuple[bool, str]: A tuple containing a success flag (True/False) and a message.
+        """
+        try:
+            # Send the signal to the process
+            os.kill(pid, signal_type)
+            return True, f"Successfully sent signal {signal_type} to process {pid}"
+        except ProcessLookupError:
+            return False, f"Process {pid} not found"
+        except PermissionError:
+            return False, f"Permission denied when sending signal {signal_type} to process {pid}"
+        except Exception as e:
+            return False, f"Unexpected error: {e}"

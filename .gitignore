@@ -1,6 +1,9 @@
 # Ignore configuration file
 config.conf
 
+# Ignore gpu_temp_log file
+gpu_temp_log.txt
+
 # Ignore log files
 *.log
 

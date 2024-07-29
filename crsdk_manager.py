@@ -69,7 +69,7 @@ class CrsdkManager:
             Tuple[bool, str]: A tuple containing the success flag and a message.
         """
         try:
-            main_path = "CrSDK_HTTPS_Server"
+            main_path = "CrSDK_HTTPS_Server_v1.0.0"
             
             # Determine the main path based on whether the script is frozen
             if getattr(sys, 'frozen', False):

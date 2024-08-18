@@ -1,0 +1,1 @@
+appsrc ! videoconvert ! nvvidconv ! nvv4l2h264enc bitrate={BITRATE} num-B-Frames=0 ! h264parse ! flvmux ! rtmpsink location=rtmp://localhost:1935/{CAMERA_ID}

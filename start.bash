@@ -1,13 +1,18 @@
 #!/bin/bash
 
 # Array to store terminal PIDs
-declare camera_process_name="lld_v0.2.2_debug_network"
+declare camera_process_name="lld_v0.2.2_release_network"
 declare CrSDK_process_name="CrSDK_HTTPS_Server_v1.0.0"
 
 declare -a terminal_pids
 declare -a camera_pids
 shutdown_flag=0
 cleanup_done=0
+
+# Log file paths
+camera_log_file="logs/cameras.log"
+sdk_log_file="logs/cameraSDK.log"
+
 
 # Function to handle termination signals
 cleanup() {
@@ -64,6 +69,7 @@ trap cleanup SIGINT SIGTERM EXIT
 start_crsdk_process() {
     gnome-terminal -- bash -c "
         trap 'exit' SIGINT SIGTERM
+
         while true; do
             ./$CrSDK_process_name
             crsdk_exit_code=\$?
@@ -71,6 +77,7 @@ start_crsdk_process() {
             if [[ \$crsdk_exit_code -ne 1 || $shutdown_flag -eq 1 ]]; then
                 break
             fi
+            echo \"\$(date '+%Y-%m-%d %H:%M:%S') - CrSDK process exited with code \$crsdk_exit_code\" >> $sdk_log_file
             echo 'CrSDK process returned 1, restarting...'
             sleep 1
         done
@@ -92,6 +99,8 @@ start_camera_process() {
             if [[ $shutdown_flag -eq 1 ]]; then
                 break
             fi
+            # Log the crash
+            echo \"\$(date '+%Y-%m-%d %H:%M:%S') - Camera process $index exited with code \$camera_exit_code\" >> $camera_log_file
             echo 'Camera process $index stopped. Restarting...'
             sleep 1
         done

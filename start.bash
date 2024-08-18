@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Array to store terminal PIDs
-declare camera_process_name="lld_v0.2.2_release_network"
+declare camera_process_name="lld_v0.3.0_release_network"
 declare CrSDK_process_name="CrSDK_HTTPS_Server_v1.0.0"
 
 declare -a terminal_pids

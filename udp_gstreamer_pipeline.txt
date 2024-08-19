@@ -1,1 +1,3 @@
-appsrc ! videoconvert ! nvvidconv ! nvv4l2h264enc maxperf-enable=1 bitrate={BITRATE} num-B-Frames=0 ! h264parse ! rtspclientsink protocols=udp name=s location=rtsp://localhost:8554/{CAMERA_ID}
+version https://git-lfs.github.com/spec/v1
+oid sha256:a1020a241de8b81f322201dd86372e41c2ab8063e62b29af9463788cdbcb51db
+size 193

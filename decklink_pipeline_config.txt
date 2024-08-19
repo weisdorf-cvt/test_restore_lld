@@ -1,1 +1,3 @@
-decklinkvideosrc device-number=$CAMERA_NUMBER$ mode=25 ! videoconvert ! videocrop bottom=16 ! video/x-raw,format=BGR ! queue ! appsink max-buffers=1 drop=True
+version https://git-lfs.github.com/spec/v1
+oid sha256:e0da7bf3c90325c73c29348d13e7862c4584f6649649c82e4b697ba9f94cdda5
+size 159

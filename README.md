@@ -1,4 +1,8 @@
+![LLD Supervisor](cvt.png)  
+
+
 # LLD Supervisor
+
 
 **Project Description: LLD Supervisor**
 
@@ -121,7 +125,7 @@ systemctl --user start lld-prod.service
 
 These steps should help you create and set up the user service unit in systemd for the user lldp`<jetson number>`. Adjust the service unit file and paths as necessary to match your specific configuration.
 
-## Script Details: start_test.bash**
+## Script Details: start_test.bash
 
 This script is responsible for launching and managing the LLD project components. Here's a breakdown of its functionalities:
 

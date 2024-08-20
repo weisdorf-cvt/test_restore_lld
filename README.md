@@ -30,8 +30,7 @@ Ensure you have the following installed:
 
 ## Getting Started
 
-- Clone the repository:
-
+Clone the repository:
   ```bash
   git clone https://github.com/itzikChaver/LLD-Supervisor.git
   cd LLD-Supervisor
@@ -39,11 +38,11 @@ Ensure you have the following installed:
 
 ## Usage
 
-- Run the project:
-
+Run the project:
   ```bash
   ./start_test.bash <num_of_cameras>
   ```
+This script launches the LLD executable, CrSDK, and camera control processes. It continuously monitors these processes and restarts them if they crash or exit unexpectedly. Additionally, it logs information about process exits and restarts to designated log files.
  
 ## Guide: Docker & RabbitMQ
 
@@ -67,7 +66,7 @@ Ensure you have the following installed:
 
    Or pull the image from the remote repository in case it cannot be loaded
    ```bash
-   docker pull itzikhaver1/rabbitmq-image:1.0.0
+   docker pull itzikhaver/lld-rabbit:latest
    ```
 
 4. **Run RabbitMQ (if needed):**
@@ -122,4 +121,17 @@ systemctl --user start lld-prod.service
 
 These steps should help you create and set up the user service unit in systemd for the user lldp`<jetson number>`. Adjust the service unit file and paths as necessary to match your specific configuration.
 
+## Script Details: start_test.bash**
 
+This script is responsible for launching and managing the LLD project components. Here's a breakdown of its functionalities:
+
+* **Process Management:**
+    * Starts the LLD executable and CrSDK.
+    * Activates camera control processes based on the provided number of cameras.
+    * Continuously monitors all processes.
+    * Restarts any crashed or terminated process automatically.
+* **Logging:**
+    * Logs process exits and restarts with timestamps to dedicated log files for cameras (`logs/cameras.log`) and CrSDK (`logs/cameraSDK.log`). 
+* **Error Handling:**
+    * Traps termination signals (SIGINT, SIGTERM) and initiates a clean shutdown process.
+    * Terminates running processes gracefully during shutdown.

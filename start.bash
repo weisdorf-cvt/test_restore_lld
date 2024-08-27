@@ -33,7 +33,7 @@ cleanup() {
         if [[ -n "$pids" ]]; then
             for pid in $pids; do
               
-                kill -SIGINT $pid
+                echo '1' | sudo -S  kill -SIGINT $pid > /dev/null 2>&1
                 
                 if [[ "$process_name" == "$CrSDK_process_name" ]]; then
                     sleep 5 # Wait 5 seconds for CrSDK processes
@@ -44,7 +44,7 @@ cleanup() {
                 # Check if the process is still running
                 if ps -p $pid > /dev/null; then
                 
-                    kill -SIGTERM $pid
+                   echo '1' | sudo -S  kill -SIGTERM $pid > /dev/null 2>&1
        
                 fi
             done
@@ -108,8 +108,8 @@ start_camera_process() {
     camera_terminal_pid=$!
     terminal_pids+=($camera_terminal_pid)
     camera_pids[$index]=$camera_terminal_pid
-
 }
+
 
 # Function to activate all camera processes
 activate_all_camera_processes() {
@@ -150,4 +150,3 @@ main() {
 
 # Start the main function
 main "$@"
-

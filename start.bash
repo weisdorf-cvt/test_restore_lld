@@ -93,7 +93,7 @@ start_camera_process() {
     gnome-terminal -- bash -c "
         trap 'exit' SIGINT SIGTERM
         while true; do
-            ./$camera_process_name decklink $index
+            echo '1' | sudo -S ./$camera_process_name decklink $index 
             camera_exit_code=\$?
             echo 'Camera process $index exited with code \$camera_exit_code'
             if [[ $shutdown_flag -eq 1 ]]; then

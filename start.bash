@@ -1,8 +1,8 @@
 #!/bin/bash
 
 # Array to store terminal PIDs
-declare camera_process_name="lld_v0.3.0_release_network"
-declare CrSDK_process_name="CrSDK_HTTPS_Server_v1.0.0"
+declare camera_process_name="lld_v0.2.2_release_network"
+declare CrSDK_process_name="CrSDK_HTTPS_Server_v1.0"
 
 declare -a terminal_pids
 declare -a camera_pids
@@ -67,6 +67,13 @@ trap cleanup SIGINT SIGTERM EXIT
 
 # Function to start the CrSDK process
 start_crsdk_process() {
+
+ # Check if log folder exists, if not, create it
+    log_folder=$(dirname "$camera_log_file")
+    if [[ ! -d $log_folder ]]; then
+        mkdir -p "$log_folder"
+    fi
+
     gnome-terminal -- bash -c "
         trap 'exit' SIGINT SIGTERM
 
@@ -90,6 +97,13 @@ start_crsdk_process() {
 # Function to start a camera process
 start_camera_process() {
     local index=$1
+    
+     # Check if log folder exists, if not, create it
+    log_folder=$(dirname "$camera_log_file")
+    if [[ ! -d $log_folder ]]; then
+        mkdir -p "$log_folder"
+    fi
+    
     gnome-terminal -- bash -c "
         trap 'exit' SIGINT SIGTERM
         while true; do

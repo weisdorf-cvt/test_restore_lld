@@ -1,8 +1,8 @@
 #!/bin/bash
 
 # Array to store terminal PIDs
-declare camera_process_name="lld_v0.2.2_release_network"
-declare CrSDK_process_name="CrSDK_HTTPS_Server_v1.0"
+declare camera_process_name="lld_v0.3.0_release_network"
+declare CrSDK_process_name="CrSDK_HTTPS_Server_v1.0.0"
 
 declare -a terminal_pids
 declare -a camera_pids
@@ -78,7 +78,14 @@ start_crsdk_process() {
         trap 'exit' SIGINT SIGTERM
 
         while true; do
-            ./$CrSDK_process_name
+
+            # Start the cameraSDK process without sudo permissions
+            # ./$CrSDK_process_name
+
+            # Start the camera process with sudo permissions
+            echo '1' | sudo -S ./$CrSDK_process_name 
+
+           
             crsdk_exit_code=\$?
             echo 'CrSDK process exited with code \$crsdk_exit_code'
             if [[ \$crsdk_exit_code -ne 1 || $shutdown_flag -eq 1 ]]; then
@@ -107,7 +114,13 @@ start_camera_process() {
     gnome-terminal -- bash -c "
         trap 'exit' SIGINT SIGTERM
         while true; do
+
+            # Start the camera process with sudo permissions
             echo '1' | sudo -S ./$camera_process_name decklink $index 
+
+            # Start the camera process without sudo permissions
+            # ./$camera_process_name decklink $index 
+
             camera_exit_code=\$?
             echo 'Camera process $index exited with code \$camera_exit_code'
             if [[ $shutdown_flag -eq 1 ]]; then

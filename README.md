@@ -139,3 +139,7 @@ This script is responsible for launching and managing the LLD project components
 * **Error Handling:**
     * Traps termination signals (SIGINT, SIGTERM) and initiates a clean shutdown process.
     * Terminates running processes gracefully during shutdown.
+
+## License
+
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.

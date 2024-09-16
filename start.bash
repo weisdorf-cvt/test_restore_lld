@@ -1,7 +1,7 @@
-q#!/bin/bash
+#!/bin/bash
 
 # Array to store terminal PIDs
-declare camera_process_name="lld_v0.3.0_release_network"
+declare camera_process_name="lld_v0.3.0_release_no_network"
 declare CrSDK_process_name="CrSDK_HTTPS_Server_v1.0.0"
 
 declare -a terminal_pids
@@ -144,7 +144,9 @@ activate_all_camera_processes() {
     
     for ((i=0; i<num_cameras; i++)); do
         start_camera_process $i
-        sleep 20  # Wait for 10 seconds before starting the next camera process
+        if [ "$i" -eq 0 ]; then
+            sleep 15  # Wait for 15 seconds only when i is 0
+        fi
     done
 }
 

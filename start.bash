@@ -1,4 +1,4 @@
-#!/bin/bash
+q#!/bin/bash
 
 # Array to store terminal PIDs
 declare camera_process_name="lld_v0.3.0_release_network"
@@ -144,6 +144,7 @@ activate_all_camera_processes() {
     
     for ((i=0; i<num_cameras; i++)); do
         start_camera_process $i
+        sleep 20  # Wait for 10 seconds before starting the next camera process
     done
 }
 

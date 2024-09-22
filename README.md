@@ -1,40 +1,53 @@
+![LLD Supervisor](cvt.png)  
+
+
 # LLD Supervisor
+
 
 **Project Description: LLD Supervisor**
 
-The LLD Supervisor is a Python-based monitoring and control system designed to manage the execution of the LLD (Low-Level Detection) project. LLD is a C++ image processing and object detection application compiled into an executable file. The LLD Supervisor serves as an essential tool for ensuring the reliability and continuous operation of the LLD process.
+The LLD Supervisor is a bash script-based monitoring and control system designed to manage the execution of the LLD (Low-Level Detection) project. LLD is a C++ image processing and object detection application compiled into an executable file. The LLD Supervisor ensures the reliability and continuous operation of the LLD process.
 
 **Key Features:**
 
-* **Process Management:**
-    - Launches the LLD executable.
-    - Continuously monitors the LLD process.
-    - Automatically restarts the LLD process if it crashes or terminates unexpectedly.
-    - Ensures the LLD application remains operational, maximizing uptime and minimizing disruptions.
+- **Process Management:**
 
-* **Message Queue Integration:**
-    - Establishes a connection to a message queue (e.g., RabbitMQ).
-    - Facilitates communication between the LLD Supervisor and other components of the system.
+  - Launches the LLD executable and the CrSDK.
+  - Continuously monitors these processes.
+  - Automatically restarts any process if it crashes or terminates unexpectedly.
+  - Ensures the LLD application remains operational, maximizing uptime and minimizing disruptions.
 
-* **Camera Control:**
-    - Launches and manages a separate executable responsible for controlling the camera used by the LLD project.
-    - Coordinates camera operations with the LLD process to ensure 
+- **Message Queue Integration:**
 
-## Table of Contents
-- [Requirements](#requirements)
-- [Guide: Docker & RabbitMQ](#guide-docker--rabbitmq)
-- [Getting Started](#getting-started)
-- [Configuration](#configuration)
-- [Usage](#usage)
-- [Contributing](#contributing)
+  - The connection to the message queue (e.g., RabbitMQ) is handled directly from the C++ application.
+  - Facilitates communication between the LLD and other components of the system.
+
+- **Camera Control:**
+  - Manages the camera control executable to ensure proper coordination with the LLD process.
 
 ## Requirements
 
-Make sure you have the following installed:
+Ensure you have the following installed:
 
-- Python 3.x
-- pip: [https://pip.pypa.io/en/stable/installation/](https://pip.pypa.io/en/stable/installation/)
+- Docker
+- C++ compiler for building the LLD and CrSDK executables
 
+## Getting Started
+
+Clone the repository:
+  ```bash
+  git clone https://github.com/itzikChaver/LLD-Supervisor.git
+  cd LLD-Supervisor
+  ```
+
+## Usage
+
+Run the project:
+  ```bash
+  ./start_test.bash <num_of_cameras>
+  ```
+This script launches the LLD executable, CrSDK, and camera control processes. It continuously monitors these processes and restarts them if they crash or exit unexpectedly. Additionally, it logs information about process exits and restarts to designated log files.
+ 
 ## Guide: Docker & RabbitMQ
 
 1. **Update & Install:**
@@ -57,7 +70,7 @@ Make sure you have the following installed:
 
    Or pull the image from the remote repository in case it cannot be loaded
    ```bash
-   docker pull itzikhaver1/rabbitmq-image:1.0.0
+   docker pull itzikhaver/lld-rabbit:latest
    ```
 
 4. **Run RabbitMQ (if needed):**
@@ -66,51 +79,6 @@ Make sure you have the following installed:
    ```
    *This checks if a container named "rabbitmq" exists, and only runs it if not found.*
 
-## Getting Started
-
-1. Clone the repository:
-
-    ```bash
-    git clone https://github.com/itzikChaver/LLD-Supervisor.git
-    cd LLD-Supervisor
-    ```
-
-2. Install dependencies:
-
-    ```bash
-    pip install -r requirements.txt
-    ```
-
-## Usage
-
-Run the project:
-
-```bash
-python3 app.py <num of cameras>
-```
-*The number of cameras represents the number of cameras from which the project will continue video and run the image processing on the video*
-
-## Compiling to Executable
-
-In order to compile the project into an executable file, the pyinstaller library must be installed using the command:
-
-```bash
-pip install pyinstaller
-```
-
-Navigate to this path in the project using the command:
-
-```bash
-cd LLD-Supervisor
-```
-
-And finally type the following command:
-
-```bash
-pyinstaller --add-binary "./main:." --add-data "./build:./build" --exclude-module build app.py
-```
-
-This will create a folder called dist. Inside it is a folder named app in which you can find the executable file.
 
 ## AutoRun guide
 
@@ -157,7 +125,21 @@ systemctl --user start lld-prod.service
 
 These steps should help you create and set up the user service unit in systemd for the user lldp`<jetson number>`. Adjust the service unit file and paths as necessary to match your specific configuration.
 
-## Contributing
+## Script Details: start_test.bash
 
-Feel free to contribute to this project. Fork the repository, make your changes, and submit a pull request.
+This script is responsible for launching and managing the LLD project components. Here's a breakdown of its functionalities:
 
+* **Process Management:**
+    * Starts the LLD executable and CrSDK.
+    * Activates camera control processes based on the provided number of cameras.
+    * Continuously monitors all processes.
+    * Restarts any crashed or terminated process automatically.
+* **Logging:**
+    * Logs process exits and restarts with timestamps to dedicated log files for cameras (`logs/cameras.log`) and CrSDK (`logs/cameraSDK.log`). 
+* **Error Handling:**
+    * Traps termination signals (SIGINT, SIGTERM) and initiates a clean shutdown process.
+    * Terminates running processes gracefully during shutdown.
+
+## License
+
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.

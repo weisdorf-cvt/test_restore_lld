@@ -36,3 +36,7 @@ build/
 
 # Ignore a directory named "logs"
 logs/
+
+shared_file.txt
+
+frames_count_log.txt

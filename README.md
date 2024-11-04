@@ -1,4 +1,4 @@
-![LLD Supervisor](cvt.png)  
+![LLD Supervisor](assets/cvt.png)  
 
 
 # LLD Supervisor

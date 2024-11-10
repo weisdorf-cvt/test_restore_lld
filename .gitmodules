@@ -1,0 +1,6 @@
+[submodule "low-level-detection-embedded"]
+	path = low-level-detection-embedded
+	url = https://github.com/itzikChaver/low-level-detection-embedded.git
+[submodule "CrSDK-HTTPS-Server"]
+	path = CrSDK-HTTPS-Server
+	url = https://github.com/itzikChaver/CrSDK-HTTPS-Server.git

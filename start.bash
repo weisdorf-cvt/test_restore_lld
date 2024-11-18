@@ -80,10 +80,10 @@ start_crsdk_process() {
         while true; do
 
             # Start the cameraSDK process without sudo permissions
-            ./$CrSDK_process_name
+            #./$CrSDK_process_name
 
             # Start the camera process with sudo permissions
-            # echo '1' | sudo -S ./$CrSDK_process_name 
+            echo '1' | sudo -S ./$CrSDK_process_name 
 
            
             crsdk_exit_code=\$?
@@ -116,10 +116,10 @@ start_camera_process() {
         while true; do
 
             # Start the camera process with sudo permissions
-            # echo '1' | sudo -S ./$camera_process_name decklink $index 
+            echo '1' | sudo -S ./$camera_process_name decklink $index 
 
             # Start the camera process without sudo permissions
-            ./$camera_process_name decklink $index 
+            # ./$camera_process_name decklink $index 
 
             camera_exit_code=\$?
             echo 'Camera process $index exited with code \$camera_exit_code'

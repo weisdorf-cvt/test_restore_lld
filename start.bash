@@ -74,7 +74,7 @@ start_crsdk_process() {
         mkdir -p "$log_folder"
     fi
 
-    gnome-terminal -- bash -c "
+    DISPLAY=:1 gnome-terminal -- bash -c "
         trap 'exit' SIGINT SIGTERM
 
         while true; do
@@ -111,7 +111,7 @@ start_camera_process() {
         mkdir -p "$log_folder"
     fi
     
-    gnome-terminal -- bash -c "
+    DISPLAY=:1 gnome-terminal -- bash -c "
         trap 'exit' SIGINT SIGTERM
         while true; do
 
@@ -159,8 +159,15 @@ main() {
 
     local num_cameras=$1
 
-    # Create a PID file to track the script's PID
-  
+    # Check if a physical display is connected
+    if xrandr --listmonitors | grep -q "connected"; then
+        export DISPLAY=:0  # Physical display
+    else
+        export DISPLAY=:1  # Fake display
+    fi  
+
+    echo "Using DISPLAY=$DISPLAY"
+
 
     # Start camera processes
     activate_all_camera_processes $num_cameras

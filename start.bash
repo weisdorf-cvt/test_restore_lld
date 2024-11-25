@@ -74,7 +74,7 @@ start_crsdk_process() {
         mkdir -p "$log_folder"
     fi
 
-    DISPLAY=:1 gnome-terminal -- bash -c "
+    gnome-terminal -- bash -c "
         trap 'exit' SIGINT SIGTERM
 
         while true; do
@@ -111,7 +111,7 @@ start_camera_process() {
         mkdir -p "$log_folder"
     fi
     
-    DISPLAY=:1 gnome-terminal -- bash -c "
+    gnome-terminal -- bash -c "
         trap 'exit' SIGINT SIGTERM
         while true; do
 
@@ -137,7 +137,6 @@ start_camera_process() {
     camera_pids[$index]=$camera_terminal_pid
 }
 
-
 # Function to activate all camera processes
 activate_all_camera_processes() {
     local num_cameras=$1
@@ -150,6 +149,17 @@ activate_all_camera_processes() {
     done
 }
 
+# Function to check if gnome-terminal can be opened with the current DISPLAY
+check_gnome_terminal_display() {
+    local test_display=$1
+    DISPLAY=$test_display gnome-terminal -- bash -c "exit" > /dev/null 2>&1
+    if [[ $? -eq 0 ]]; then
+        echo "$test_display"
+    else
+        echo ""
+    fi
+}
+
 # Main function to manage the script execution
 main() {
     if [[ $# -ne 1 ]]; then
@@ -159,15 +169,21 @@ main() {
 
     local num_cameras=$1
 
-    # Check if a physical display is connected
-    if xrandr --listmonitors | grep -q "connected"; then
-        export DISPLAY=:0  # Physical display
-    else
-        export DISPLAY=:1  # Fake display
-    fi  
+    # Check if gnome-terminal can be opened with :1
+    local display_to_use=$(check_gnome_terminal_display ":1")
 
+    if [[ -z "$display_to_use" ]]; then
+        echo "DISPLAY=:1 failed. Testing DISPLAY=:0..."
+        display_to_use=$(check_gnome_terminal_display ":0")
+
+        if [[ -z "$display_to_use" ]]; then
+            echo "Failed to open gnome-terminal with both DISPLAY=:1 and DISPLAY=:0. Exiting."
+            exit 1
+        fi
+    fi
+
+    export DISPLAY=$display_to_use
     echo "Using DISPLAY=$DISPLAY"
-
 
     # Start camera processes
     activate_all_camera_processes $num_cameras

@@ -4,3 +4,6 @@
 [submodule "CrSDK-HTTPS-Server"]
 	path = CrSDK-HTTPS-Server
 	url = https://github.com/itzikChaver/CrSDK-HTTPS-Server.git
+[submodule "frontend"]
+	path = frontend
+	url = https://github.com/itzikChaver/low-level-detection-frontend.git

@@ -40,6 +40,33 @@ Clone the repository:
   cd LLD-Supervisor
   ```
 
+### Working with Submodules
+
+1. **Cloning a Project with Submodules**:
+   If someone clones your repository, they must use:
+   ```bash
+   git clone --recursive <repository-url>
+   ```
+   Or, after a regular clone:
+   ```bash
+   git submodule update --init --recursive
+   ```
+
+2. **Updating Submodules**:
+   To fetch the latest changes in the submodule:
+   ```bash
+   cd frontend
+   git pull origin main
+   ```
+
+   Then, commit the updated submodule reference in the main repository:
+   For example for the "frontend" submodule
+   ```bash
+   cd ..
+   git add frontend
+   git commit -m "Update submodule frontend"
+   ```
+
 ## Usage
 
 Run the project:

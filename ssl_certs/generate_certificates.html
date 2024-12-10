@@ -49,6 +49,7 @@
         <p>
             The basic idea is as follows:
             <ol>
+                <li>Make sure the CA .key and .pem file are present in the ssl_certs directory</li>
                 <li>Run lldsign.sh, passing an IP address</li>
                 <li>lldsign.sh checks that the IP address is valid. Note: the script ONLY accepts IP addresses of the form '100.10.xxx.xxx' </li>
                 <li>lldsign.sh runs the self-signed-ssl script, passing relevant arguments</li>

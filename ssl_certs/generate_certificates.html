@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generate Your Own Certificates</title>
+    <script>
+        function updateCommands() {
+            const ipAddress = document.getElementById("ipAddress").value;
+
+            // List of command strings with {ip} as a placeholder
+            const commandStrings = [
+                "chmod +x ./lldsign.sh",
+                "chmod +x ./self-signed-ssl",
+                "./lldsign.sh {ip}"
+            ];
+
+            // Select the 'Commands' section
+            const commandsSection = document.querySelector(".commands");
+
+            // Clear any existing content in the 'Commands' section
+            commandsSection.innerHTML = '';
+
+            // Generate and insert new commands
+            commandStrings.forEach(commandString => {
+                const commandElement = document.createElement("p");
+                commandElement.textContent = commandString.replace("{ip}", ipAddress);
+                commandsSection.appendChild(commandElement);
+            });
+        }
+    </script>
+</head>
+<body>
+    <header>
+        <h1>Generate Your Own Certificates</h1>
+        <a href="../index.html">Back to Main Page</a>
+    </header>
+
+    <section>
+        <h2>Summary</h2>
+        <p>
+            In this section, I will explain how you can generate your own SSL certificates for a given IP address, using the scripts:
+            <ul>
+                <li>lldsign.sh</li>
+                <li>self-signed-ssl</li>
+            </ul>
+        </p>
+
+        <p>
+            The basic idea is as follows:
+            <ol>
+                <li>Run lldsign.sh, passing an IP address</li>
+                <li>lldsign.sh checks that the IP address is valid. Note: the script ONLY accepts IP addresses of the form '100.10.xxx.xxx' </li>
+                <li>lldsign.sh runs the self-signed-ssl script, passing relevant arguments</li>
+                <li>lldsign.sh creates a destination folder for the new certificates under the 'certs' folder</li>
+                <li>lldsign.sh moves outputs to the destination folder.</li>
+            </ol>
+        </p>
+
+	<p>
+	NOTE: If you generate new certificates here, they will be generated under self-signed-ssl/generate_yourself_certificates/certs/. If you wish to install these newly signed certificates, you can copy the generated folder to self-signed-ssl/install_ssl_certificates/certs/ and follow instructions from the index.html there.
+	</p>
+    </section>
+
+    <section>
+        <h2>Enter IP Address</h2>
+        <p>Enter the IP address you want to generate, click 'Update Commands', then the commands you need to run are ready for you below</p>
+        <input type="text" id="ipAddress" placeholder="Enter IP address">
+        <button onclick="updateCommands()">Update Commands</button>
+    </section>
+
+    <section>
+        <h2>Commands</h2>
+        <section class="commands">
+            <p class="command">chmod +x ./lldsign.sh</p>
+            <p class="command">chmod +x ./self-signed-ssl</p>
+            <p class="command">./lldsign.sh 100.10.x.x</p>
+        </section>
+    </section>
+</body>
+</html>
+

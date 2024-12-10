@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>How does SSL work</title>
+</head>
+<body>
+    <header>
+        <h1>How does SSL work</h1>
+        <a href="./index.html">Back to Main Page</a>
+    </header>
+
+    <section>
+        <h2>Overview</h2>
+        <p>
+            SSL allows for secure/encrypted data transfer between a server and a client.
+            In our case the server is the Jetson device, and the client is the SHOB/UI device.
+        </p>
+        <h2>
+            How does a client know that the server is the real server?
+        </h2>
+        <p>
+            The server uses a private key (eg. server.key) to encrypt all data. It
+            sends the client a public key (server.crt) that the client can use to decrypt
+            the data. The public key (server.crt) is 'signed' by a certification authority.
+            If the client recognizes the certification authority, the client considers
+            the server safe. If the client does not recognize certification authority,
+            you get that ugly warning message about an insecure website.
+        </p>
+        <h2>
+            How does a client know to trust a certification authority (CA)?
+        </h2>
+        <p>
+            Your computer / browser comes preconfigured with a list of certification authorities
+            that it trusts, for example, Microsoft, Mozilla, Google, etc.
+        </p>
+        <h2>
+            OK, so how do we create SSL certificates?
+        </h2>
+        <p>
+            In practice, you should already have the CA .key file and .pem file from
+            the last time we generated SSL certificates. In this case, you just need to
+            do the following:
+            <ol>
+                <li>Use the CA to create an SSL certificate. This SSL certificate can cover a FQDN and some number of subdomains or IPs <a href="./generate_certificates.html">(see instructions)</a></li>
+                <li>Deploy the generated SSL certificate to the server (Jetson) <a href="./install_certificates.html">(see instructions)</a></li>
+                <li>If using a new SHOB device, add the CA public key (.pem or .crt file) to the list of trusted root CAs on the client (SHOB)</li>
+                    <ul>
+                        <li>For Windows:</li>
+                        <ul>
+                            <li>If you have the file as .pem, rename it to .crt</li>
+                            <li>Copy the file to the windows device.</li>
+                            <li>Right click > Import</li>
+                            <li>Select Local Machine</li>
+                            <li>Select the certificate store Trusted Root Certification Authorities</li>
+                            <li>Click Finish</li>
+                            <li>Restart the UI / Chrome / Firefox</li>
+                        </ul>
+                        <li>For Ubuntu:</li>
+                        <ul>
+                            <li>
+                                Your browser has its own certificate store.
+                                Go to settings > security > certificates,
+                                and follow the import process there.
+                            </li>
+                            <li>
+                                <a href="https://ubuntu.com/server/docs/install-a-root-ca-certificate-in-the-trust-store">Follow official docs</a>
+                                to install certificates that will be recognized by CLI tools like curl and wget
+                            </li>
+                        </ul>
+                    </ul>
+
+            </ol>
+
+            If starting from scratch, you need to do the following steps:
+            <ol>
+                <li>Create a CA (.key and .pem/.crt file)</li>
+                <li>Use the CA to create an SSL certificate. This SSL certificate can cover a FQDN and some number of subdomains or IPs <a href="./generate_certificates.html">(see instructions)</a></li>
+                <li>Deploy the generated SSL certificate to the server (Jetson) <a href="./install_certificates.html">(see instructions)</a></li>
+                <li>If using a new SHOB device, add the CA public key (.pem or .crt file) to the list of trusted root CAs on the client (SHOB)</li>
+            </ol>
+        </p>
+        <h2>
+            Further reading
+        </h2>
+        <p>
+            For a more in-depth explanation, check out:
+            <a href="https://www.cloudflare.com/learning/ssl/how-does-ssl-work/">https://www.cloudflare.com/learning/ssl/how-does-ssl-work/</a>
+        </p>
+    </section>
+
+    <section>
+        <h2>Links</h2>
+        <ul>
+            <li><a href="./generate_certificates.html">Generate Your Own Certificates</a></li>
+            <li><a href="./install_certificates.html">Install SSL Certificates</a></li>
+        </ul>
+    </section>
+</body>
+</html>
+

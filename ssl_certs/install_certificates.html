@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Install SSL Certificates</title>
+    <script>
+        function updateCommands() {
+            const ipAddress = document.getElementById("ipAddress").value;
+
+            // List of command strings with {ip} as a placeholder
+            const commandStrings = [
+                "chmod +x ./copy_to_jetson.sh",
+                "./copy_to_jetson.sh {ip}",
+                "ssh lld@{ip} \'bash -s {ip}\' < ./install_jetson.sh",
+                "# manually copy ./install_ca_on_windows_client.ps1 to the windows client",
+                "# run ./install_ca_on_windows_client.ps1 on the windows client",
+            ];
+
+            // Select the 'Commands' section
+            const commandsSection = document.querySelector(".commands");
+
+            // Clear any existing content in the 'Commands' section
+            commandsSection.innerHTML = '';
+
+            // Generate and insert new commands
+            commandStrings.forEach(commandString => {
+                const commandElement = document.createElement("p");
+                commandElement.textContent = commandString.replaceAll("{ip}", ipAddress);
+                commandsSection.appendChild(commandElement);
+            });
+        }
+    </script>
+</head>
+<body>
+    <header>
+        <h1>Install Your Own Certificates</h1>
+        <a href="./index.html">Back to Main Page</a>
+    </header>
+
+    <section>
+        <h2>Summary</h2>
+        <p>
+            In this section, I will explain how you can install SSL certificates, either pre-generated, or that you generated yourself with instructions from <a href="../generate_yourself_certificates/index.html">'Generate yourself certificates'</a>.
+        </p>
+        <p>
+            The basic idea is as follows:
+            <ol>
+                <li>Run copy_to_jetson.sh, passing it the appropriate IP. This script creates a .zip file and copies it to the jetson via ssh</li>
+                <li>Run install_jetson.sh ON THE JETSON, passing it the appropriate IP. This script will copy the files to the appropriate place on the jetson, and restart the lld-prod service</li>
+                <li>Run install_co_on_windows_client.ps1 ON THE WINDOWS SHOB MACHINE. This script will install the certificate for the certificate authority as a trusted root CA on the windows machine. This way, when we navigate to the jetson's webserver we will recognize its certificate as trusted</li>
+            </ol>
+        </p>
+    </section>
+
+    <section>
+        <h2>Enter IP Address</h2>
+        <p>Enter the IP address you want to generate, click 'Update Commands', then the commands you need to run are ready for you below</p>
+        <input type="text" id="ipAddress" placeholder="Enter IP address">
+        <button onclick="updateCommands()">Update Commands</button>
+    </section>
+
+    <section>
+        <h2>Commands</h2>
+        <section class="commands">
+            <p class="command">chmod +x ./copy_to_jetson.sh</p>
+            <p class="command">./copy_to_jetson.sh 100.10.x.x</p>
+            <p class="command">ssh lld@100.10.x.x 'bash -s 100.10.x.x' < ./install_jetson.sh</p>
+            <p class="command"># manually copy ./install_ca_on_windows_client.ps1 to the windows client</p>
+            <p class="command"># run ./install_ca_on_windows_client.ps1 on the windows client</p>
+        </section>
+    </section>
+</body>
+</html>
+

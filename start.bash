@@ -2,7 +2,7 @@
 
 # Array to store terminal PIDs
 declare camera_process_name="lld_v0.4.1_release_network"
-declare CrSDK_process_name="CrSDK_HTTPS_Server_v1.0.0"
+declare CrSDK_process_name="CrSDK_HTTPS_Server_v1.1.0"
 
 declare -a terminal_pids
 declare -a camera_pids

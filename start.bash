@@ -1,8 +1,8 @@
 #!/bin/bash
 
 # Array to store terminal PIDs
-declare camera_process_name="lld_v0.3.0_release_no_network"
-declare CrSDK_process_name="CrSDK_HTTPS_Server_v1.0.0"
+declare camera_process_name="lld_v0.5.0_release_network"
+declare CrSDK_process_name="CrSDK_HTTPS_Server_v1.1.0"
 
 declare -a terminal_pids
 declare -a camera_pids
@@ -80,10 +80,10 @@ start_crsdk_process() {
         while true; do
 
             # Start the cameraSDK process without sudo permissions
-            ./$CrSDK_process_name
+            #./$CrSDK_process_name
 
             # Start the camera process with sudo permissions
-            # echo '1' | sudo -S ./$CrSDK_process_name 
+            echo '1' | sudo -S ./$CrSDK_process_name 
 
            
             crsdk_exit_code=\$?
@@ -116,10 +116,10 @@ start_camera_process() {
         while true; do
 
             # Start the camera process with sudo permissions
-            # echo '1' | sudo -S ./$camera_process_name decklink $index 
+            echo '1' | sudo -S ./$camera_process_name decklink $index 
 
             # Start the camera process without sudo permissions
-            ./$camera_process_name decklink $index 
+            # ./$camera_process_name decklink $index 
 
             camera_exit_code=\$?
             echo 'Camera process $index exited with code \$camera_exit_code'
@@ -137,7 +137,6 @@ start_camera_process() {
     camera_pids[$index]=$camera_terminal_pid
 }
 
-
 # Function to activate all camera processes
 activate_all_camera_processes() {
     local num_cameras=$1
@@ -150,6 +149,17 @@ activate_all_camera_processes() {
     done
 }
 
+# Function to check if gnome-terminal can be opened with the current DISPLAY
+check_gnome_terminal_display() {
+    local test_display=$1
+    DISPLAY=$test_display gnome-terminal -- bash -c "exit" > /dev/null 2>&1
+    if [[ $? -eq 0 ]]; then
+        echo "$test_display"
+    else
+        echo ""
+    fi
+}
+
 # Main function to manage the script execution
 main() {
     if [[ $# -ne 1 ]]; then
@@ -159,8 +169,21 @@ main() {
 
     local num_cameras=$1
 
-    # Create a PID file to track the script's PID
-  
+    # Check if gnome-terminal can be opened with :1
+    local display_to_use=$(check_gnome_terminal_display ":1")
+
+    if [[ -z "$display_to_use" ]]; then
+        echo "DISPLAY=:1 failed. Testing DISPLAY=:0..."
+        display_to_use=$(check_gnome_terminal_display ":0")
+
+        if [[ -z "$display_to_use" ]]; then
+            echo "Failed to open gnome-terminal with both DISPLAY=:1 and DISPLAY=:0. Exiting."
+            exit 1
+        fi
+    fi
+
+    export DISPLAY=$display_to_use
+    echo "Using DISPLAY=$DISPLAY"
 
     # Start camera processes
     activate_all_camera_processes $num_cameras

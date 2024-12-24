@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Add Trusted CA to SHOB</title>
+</head>
+<body>
+    <header>
+        <h1>Add Trusted CA to SHOB</h1>
+        <a href="./index.html">Back to Main Page</a>
+    </header>
+
+    <h2>Steps</h2>
+    <section>
+        If using a new SHOB device, add the CA public key (.pem or .crt file) to the list of trusted root CAs on the client (SHOB)
+        <ul>
+            <li>For Windows:</li>
+            <ul>
+                <li>If you have the file as .pem, rename it to .crt</li>
+                <li>Copy the file to the windows device.</li>
+                <li>Right click > Import</li>
+                <li>Select Local Machine</li>
+                <li>Select the certificate store Trusted Root Certification Authorities</li>
+                <li>Click Finish</li>
+                <li>Restart the UI / Chrome / Firefox</li>
+            </ul>
+            <li>For Ubuntu:</li>
+            <ul>
+                <li>
+                    Your browser has its own certificate store.
+                    Go to settings > security > certificates,
+                    and follow the import process there.
+                </li>
+                <li>
+                    <a href="https://ubuntu.com/server/docs/install-a-root-ca-certificate-in-the-trust-store">Follow official docs</a>
+                    to install certificates that will be recognized by CLI tools like curl and wget
+                </li>
+            </ul>
+        </ul>
+
+
+    </section>
+</body>
+</html>
+

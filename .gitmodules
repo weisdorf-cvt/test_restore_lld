@@ -10,3 +10,6 @@
 [submodule "LLD-Installation-Guide"]
 	path = LLD-Installation-Guide
 	url = https://github.com/itzikChaver/LLD-Installation-Guide.git
+[submodule "Low-Level-Detections---cameras-calibration"]
+	path = Low-Level-Detections---cameras-calibration
+	url = https://github.com/itzikChaver/Low-Level-Detections---cameras-calibration.git

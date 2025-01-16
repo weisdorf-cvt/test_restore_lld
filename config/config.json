@@ -1,0 +1,7 @@
+{
+    "ip_address": "100.10.0.111",
+    "iou_threshold": 0.8,
+    "num_frames_to_static": 10,
+    "time_to_static": 150,
+    "stop_creating_ignore_zones": 5
+}

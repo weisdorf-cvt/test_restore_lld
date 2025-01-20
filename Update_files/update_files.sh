@@ -9,6 +9,7 @@ fi
 SOURCE_DIR="$1"
 DEST_IP="$2"
 DEST_DIR="/lld_sw_v1.0.0/lld"
+USER_NAME="lld"
 
 # Check if the source directory exists in the current directory
 if [ ! -d "$SOURCE_DIR" ]; then
@@ -20,12 +21,14 @@ fi
 SOURCE_DIR_UNIX=$(echo "$SOURCE_DIR" | sed 's|\\|/|g' | sed 's|C:|/mnt/c|')
 
 # Create a tar archive of the directory
-echo "Creating a tar archive of the directory..."
+echo "Creating a tar archive of the $SOURCE_DIR_UNIX directory..."
 tar -cf lld-files.tar -C "$SOURCE_DIR_UNIX" .
 
+sleep 10
+
 # Transfer the tar file to the destination server
-echo "Transferring the archive to the destination server..."
-scp lld-files.tar "$DEST_IP:/tmp/lld-files.tar"
+echo "Transferring the archive to the destination server at the IP address: $DEST_IP..."
+scp lld-files.tar "$USER_NAME@$DEST_IP:/tmp/lld-files.tar"
 
 if [ $? -ne 0 ]; then
   echo "Error transferring the archive to the destination server."
@@ -34,7 +37,7 @@ fi
 
 # Extract the tar file on the destination server and set permissions
 echo "Extracting files and setting permissions on the destination server..."
-ssh "$DEST_IP" "
+ssh "$USER_NAME@$DEST_IP" "
   tar -xf /tmp/lld-files.tar -C $DEST_DIR &&
   chmod -R 775 $DEST_DIR &&
   rm /tmp/lld-files.tar
@@ -47,7 +50,7 @@ fi
 
 # Execute the setup scripts on the destination server
 echo "Executing setup scripts on the destination server..."
-ssh "$DEST_IP" "
+ssh "$USER_NAME@$DEST_IP" "
   if [ -f $DEST_DIR/setup_cleanup_service.sh ]; then
     chmod +x $DEST_DIR/setup_cleanup_service.sh &&
     $DEST_DIR/setup_cleanup_service.sh

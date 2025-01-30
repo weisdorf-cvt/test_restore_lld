@@ -10,6 +10,8 @@ SOURCE_DIR="$1"
 DEST_IP="$2"
 DEST_DIR="/lld_sw_v1.0.0/lld"
 USER_NAME="lld"
+CONFIG_FILE="$SOURCE_DIR/config/config.json"
+
 
 # Check if the source directory exists in the current directory
 if [ ! -d "$SOURCE_DIR" ]; then
@@ -19,6 +21,20 @@ fi
 
 # Convert Windows-style path to Unix-style path for compatibility with tools like Cygwin or WSL
 SOURCE_DIR_UNIX=$(echo "$SOURCE_DIR" | sed 's|\\|/|g' | sed 's|C:|/mnt/c|')
+
+if [ ! -f "$CONFIG_FILE" ]; then
+  echo "Error: JSON file '$CONFIG_FILE' does not exist."
+  exit 1
+fi
+
+jq --arg ip "$DEST_IP" '.ip_address = $ip' "$CONFIG_FILE" > "$CONFIG_FILE.tmp" && mv "$CONFIG_FILE.tmp" "$CONFIG_FILE"
+
+if [ $? -eq 0 ]; then
+  echo "Updated IP address in $CONFIG_FILE to $DEST_IP successfully."
+else
+  echo "Error updating IP address in $CONFIG_FILE."
+  exit 1
+fi
 
 # Create a tar archive of the directory
 echo "Creating a tar archive of the $SOURCE_DIR_UNIX directory..."
@@ -39,7 +55,7 @@ fi
 echo "Extracting files and setting permissions on the destination server..."
 ssh "$USER_NAME@$DEST_IP" "
   tar -xf /tmp/lld-files.tar -C $DEST_DIR &&
-  chmod -R 775 $DEST_DIR &&
+  tar -tf /tmp/lld-files.tar | sed 's|^\./||' | while read file; do chmod 777 \"$DEST_DIR/\$file\"; done &&
   rm /tmp/lld-files.tar
 "
 

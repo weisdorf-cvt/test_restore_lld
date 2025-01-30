@@ -32,7 +32,7 @@ This script is designed to transfer a directory of files from a local machine to
 If you want to transfer a directory called `lld-files` to a remote server with the IP address `192.168.1.100`, run the following command:
 
 ```bash
-./update_files.sh lld-files 192.168.1.100
+./update_files.sh lld-files 100.10.0.204
 ```
 
 #### **What the Script Does:**

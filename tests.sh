@@ -220,6 +220,7 @@ stop_all_script_processes() {
 check_https_status_for_server() {
   local ports=("8080" "8081")  # Define the ports to check
   local endpoints=("/" 
+    "/check_status"
     "/get_image"
     "/get_point?x=1000&y=1000&camera_index=0"
     "/get_ignore_zones"

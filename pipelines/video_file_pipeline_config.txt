@@ -1,0 +1,1 @@
+filesrc location=$INPUT_NAME$ ! queue ! qtdemux ! queue ! h264parse ! queue ! avdec_h264 ! queue ! videoconvert ! queue ! videocrop bottom=16 ! queue ! appsink

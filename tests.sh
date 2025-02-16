@@ -432,6 +432,7 @@ check_https_status_for_camera
 #########################################################################################################
 
 # Stop the background process if it is still running
+wait_for_enter
 echo -e "\n11. Stopping the background process if it is still running..."
 
 # Check if the background process is still running
